@@ -1,0 +1,33 @@
+{
+  "realm": "nexus",
+  "enabled": true,
+  "clients": [],
+  "roles": {
+    "realm": [
+      { "name": "ROLE_ADMIN" },
+      { "name": "ROLE_USER" }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@nexus.test",
+      "emailVerified": true,
+      "firstName": "Nexus",
+      "lastName": "Admin",
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "realmRoles": ["ROLE_ADMIN", "ROLE_USER"]
+    },
+    {
+      "username": "user",
+      "enabled": true,
+      "email": "user@nexus.test",
+      "emailVerified": true,
+      "firstName": "Nexus",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "user", "temporary": false }],
+      "realmRoles": ["ROLE_USER"]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+http:
+  routers:
+    traefik:
+      rule: "Host(`traefik.localhost`)"
+      entryPoints: [web]
+      middlewares: []
+      service: api@internal
+
+    whoami:
+      rule: "Host(`whoami.localhost`)"
+      entryPoints: [web]
+      middlewares: [auth-forward]
+      service: whoami
+
+  services:
+    core:
+    whoami:
+      loadBalancer:
+        servers:
+          - url: "http://whoami:80"

@@ -1,0 +1,9 @@
+http:
+  middlewares:
+    auth-forward:
+      forwardAuth:
+        address: "http://host.docker.internal:8000/auth/verify" #todo change when services hosted with docker!
+        trustForwardHeader: true
+        authResponseHeaders:
+          - "X-Forwarded-User"
+          - "X-Forwarded-Client"
