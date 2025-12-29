@@ -2,7 +2,8 @@ http:
   middlewares:
     auth-forward:
       forwardAuth:
-        address: "http://host.docker.internal:8000/auth/verify" #todo change when services hosted with docker!
+        # Call the auth service inside the docker network (no host DNS).
+        address: "http://web/auth/verify"
         trustForwardHeader: true
         authResponseHeaders:
           - "X-Forwarded-User"

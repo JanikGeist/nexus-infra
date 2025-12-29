@@ -32,6 +32,8 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "3306:3306"
     networks:
       - nexus-net
 
