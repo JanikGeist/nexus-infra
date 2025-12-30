@@ -7,6 +7,9 @@ http:
         trustForwardHeader: true
         authRequestHeaders:
           - "Authorization"
+          - "Cookie"
+          - "X-CSRF-TOKEN"
+          - "X-Forwarded-Method"
         authResponseHeaders:
           - "Authorization"
           - "X-Forwarded-User"
