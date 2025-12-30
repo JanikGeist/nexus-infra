@@ -54,17 +54,13 @@ services:
       - mysql
     networks:
       - nexus-net
-    ports:
-      - "8082:8080"
 
   whoami:
     image: traefik/whoami
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.whoami.rule=Host(`whoami.localhost`)"
-      - "traefik.http.routers.whoami.entrypoints=web"
     networks:
       - nexus-net
+    labels:
+      - "traefik.enable=false"
 
 networks:
   nexus-net:

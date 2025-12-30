@@ -3,8 +3,12 @@ http:
     auth-forward:
       forwardAuth:
         # Call the auth service inside the docker network (no host DNS).
-        address: "http://web/auth/verify"
+        address: "http://web/forward-auth"
         trustForwardHeader: true
+        authRequestHeaders:
+          - "Authorization"
         authResponseHeaders:
+          - "Authorization"
           - "X-Forwarded-User"
           - "X-Forwarded-Client"
+          - "X-Forwarded-Roles"

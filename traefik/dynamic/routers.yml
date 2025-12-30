@@ -5,12 +5,35 @@ http:
       entryPoints: [web]
       middlewares: []
       service: api@internal
-
     whoami:
       rule: "Host(`whoami.localhost`)"
       entryPoints: [web]
       middlewares: [auth-forward]
       service: whoami
+
+    # Auth service routing
+    auth-forward-auth:
+      rule: "Host(`auth.localhost`) && PathPrefix(`/forward-auth`)"
+      entryPoints: [web]
+      priority: 200
+      service: auth
+    auth-public:
+      rule: "Host(`auth.localhost`) && (PathPrefix(`/auth/login`) || PathPrefix(`/auth/callback`) || PathPrefix(`/auth/token`) || PathPrefix(`/test-bff.html`))"
+      entryPoints: [web]
+      priority: 150
+      service: auth
+    auth-protected:
+      rule: "Host(`auth.localhost`)"
+      entryPoints: [web]
+      middlewares: [auth-forward]
+      priority: 100
+      service: auth
+
+    # Keycloak (browser-facing) - currently exposes all endpoints via Traefik host
+    keycloak-public:
+      rule: "Host(`keycloak.localhost`)"
+      entryPoints: [web]
+      service: keycloak
 
   services:
     core:
@@ -18,3 +41,11 @@ http:
       loadBalancer:
         servers:
           - url: "http://whoami:80"
+    auth:
+      loadBalancer:
+        servers:
+          - url: "http://web:80"
+    keycloak:
+      loadBalancer:
+        servers:
+          - url: "http://keycloak:8080"
