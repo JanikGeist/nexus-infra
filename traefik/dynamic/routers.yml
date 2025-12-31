@@ -5,29 +5,32 @@ http:
       entryPoints: [web]
       middlewares: []
       service: api@internal
-    whoami:
-      rule: "Host(`whoami.localhost`)"
-      entryPoints: [web]
-      middlewares: [auth-forward]
-      service: whoami
 
     # Auth service routing
     auth-forward-auth:
-      rule: "Host(`auth.localhost`) && PathPrefix(`/forward-auth`)"
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/forward-auth`)"
       entryPoints: [web]
       priority: 200
       service: auth
     auth-public:
-      rule: "Host(`auth.localhost`) && (PathPrefix(`/auth/login`) || PathPrefix(`/auth/callback`) || PathPrefix(`/auth/token`) || PathPrefix(`/test-bff.html`))"
+      rule: "Host(`nexus.localhost`) && (PathPrefix(`/auth/`) || PathPrefix(`/test-bff.html`))"
       entryPoints: [web]
       priority: 150
       service: auth
     auth-protected:
-      rule: "Host(`auth.localhost`)"
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/`)"
       entryPoints: [web]
       middlewares: [auth-forward]
       priority: 100
       service: auth
+
+    # Example API routed behind the same origin
+    api-whoami:
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/whoami`)"
+      entryPoints: [web]
+      middlewares: [auth-forward, strip-api-whoami]
+      priority: 120
+      service: whoami
 
     # Keycloak (browser-facing) - currently exposes all endpoints via Traefik host
     keycloak-public:
@@ -37,10 +40,6 @@ http:
 
   services:
     core:
-    whoami:
-      loadBalancer:
-        servers:
-          - url: "http://whoami:80"
     auth:
       loadBalancer:
         servers:
@@ -49,3 +48,7 @@ http:
       loadBalancer:
         servers:
           - url: "http://keycloak:8080"
+    whoami:
+      loadBalancer:
+        servers:
+          - url: "http://whoami:80"

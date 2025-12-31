@@ -15,3 +15,7 @@ http:
           - "X-Forwarded-User"
           - "X-Forwarded-Client"
           - "X-Forwarded-Roles"
+    strip-api-whoami:
+      stripPrefix:
+        prefixes:
+          - "/api/whoami"
