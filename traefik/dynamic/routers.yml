@@ -60,7 +60,7 @@ http:
     auth:
       loadBalancer:
         servers:
-          - url: "http://web:80"
+          - url: "http://nexus-auth-web:80"
     keycloak:
       loadBalancer:
         servers:
@@ -68,7 +68,7 @@ http:
     user:
       loadBalancer:
         servers:
-          - url: "http://user-web:80"
+          - url: "http://nexus-user-web:80"
     whoami:
       loadBalancer:
         servers:
@@ -76,4 +76,4 @@ http:
     frontend:
       loadBalancer:
         servers:
-          - url: "http://frontend:3000"
+          - url: "http://nexus-frontend:3000"

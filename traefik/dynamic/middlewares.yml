@@ -5,7 +5,7 @@ http:
     jwt-auth:
       plugin:
         jwt:
-          jwksUrl: "http://web:80/auth/jwks"
+          jwksUrl: "http://nexus-auth-web:80/auth/jwks"
           cookieName: "nexus_jwt"
           forwardHeaders:
             X-User-Id: "sub"
