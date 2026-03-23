@@ -16,5 +16,11 @@ providers:
     directory: "/etc/traefik/dynamic"
     watch: true
 
+experimental:
+  plugins:
+    jwt:
+      moduleName: "github.com/team-carepay/traefik-jwt-plugin"
+      version: "v0.7.1"
+
 log:
   level: INFO

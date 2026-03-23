@@ -1,21 +1,28 @@
 http:
   middlewares:
-    auth-forward:
-      forwardAuth:
-        # Call the auth service inside the docker network (no host DNS).
-        address: "http://web/forward-auth"
-        trustForwardHeader: true
-        authRequestHeaders:
-          - "Authorization"
-          - "Cookie"
-          - "X-CSRF-TOKEN"
-          - "X-Forwarded-Method"
-        authResponseHeaders:
-          - "Authorization"
-          - "X-Forwarded-User"
-          - "X-Forwarded-Client"
-          - "X-Forwarded-Roles"
-    strip-api-whoami:
-      stripPrefix:
-        prefixes:
-          - "/api/whoami"
+    # JWT validation: reads nexus_jwt cookie, validates RS256 signature,
+    # injects user claims as X-User-* headers for downstream services.
+    jwt-auth:
+      plugin:
+        jwt:
+          jwksUrl: "http://web:80/auth/jwks"
+          cookieName: "nexus_jwt"
+          forwardHeaders:
+            X-User-Id: "sub"
+            X-User-Email: "email"
+            X-User-Username: "username"
+            X-User-Roles: "roles"
+
+    # Strips inbound X-User-* headers to prevent spoofing from external clients.
+    strip-user-headers:
+      headers:
+        customRequestHeaders:
+          X-User-Id: ""
+          X-User-Email: ""
+          X-User-Username: ""
+          X-User-Roles: ""
+
+    strip-api-service:
+      stripPrefixRegex:
+        regex:
+          - "^/api/[^/]+"

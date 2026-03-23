@@ -6,40 +6,57 @@ http:
       middlewares: []
       service: api@internal
 
-    # Auth service routing
-    auth-forward-auth:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/forward-auth`)"
+    # Auth service — public endpoints (no JWT validation needed)
+    auth-public:
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/auth/`)"
+      entryPoints: [web]
+      middlewares: [strip-user-headers]
+      priority: 150
+      service: auth
+
+    # Auth JWKS — public, needed by Traefik JWT plugin
+    auth-jwks:
+      rule: "Host(`nexus.localhost`) && Path(`/auth/jwks`)"
       entryPoints: [web]
       priority: 200
       service: auth
-    auth-public:
-      rule: "Host(`nexus.localhost`) && (PathPrefix(`/auth/`) || PathPrefix(`/test-bff.html`))"
+
+    # Forward-auth fallback — for Bearer token validation (external clients)
+    auth-forward-auth:
+      rule: "Host(`nexus.localhost`) && Path(`/forward-auth`)"
       entryPoints: [web]
-      priority: 150
-      service: auth
-    auth-protected:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/`)"
-      entryPoints: [web]
-      middlewares: [auth-forward]
-      priority: 100
+      priority: 200
       service: auth
 
-    # Example API routed behind the same origin
+    # Domain services — JWT validated, headers injected
+    api-user-service:
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/user`)"
+      entryPoints: [web]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
+      priority: 130
+      service: user
+
     api-whoami:
       rule: "Host(`nexus.localhost`) && PathPrefix(`/api/whoami`)"
       entryPoints: [web]
-      middlewares: [auth-forward, strip-api-whoami]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
       priority: 120
       service: whoami
 
-    # Keycloak (browser-facing) - currently exposes all endpoints via Traefik host
+    # Frontend — catch-all at root, no JWT validation (public pages + SPA)
+    frontend:
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/`)"
+      entryPoints: [web]
+      priority: 10
+      service: frontend
+
+    # Keycloak (browser-facing for PKCE login)
     keycloak-public:
       rule: "Host(`keycloak.localhost`)"
       entryPoints: [web]
       service: keycloak
 
   services:
-    core:
     auth:
       loadBalancer:
         servers:
@@ -48,7 +65,15 @@ http:
       loadBalancer:
         servers:
           - url: "http://keycloak:8080"
+    user:
+      loadBalancer:
+        servers:
+          - url: "http://user-web:80"
     whoami:
       loadBalancer:
         servers:
           - url: "http://whoami:80"
+    frontend:
+      loadBalancer:
+        servers:
+          - url: "http://frontend:3000"
