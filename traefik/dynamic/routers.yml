@@ -10,7 +10,7 @@ http:
     auth-public:
       rule: "Host(`nexus.localhost`) && PathPrefix(`/auth/`)"
       entryPoints: [web]
-      middlewares: [strip-user-headers]
+      middlewares: [strip-user-headers, auth-rate-limit]
       priority: 150
       service: auth
 
