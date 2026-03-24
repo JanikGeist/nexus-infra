@@ -40,6 +40,18 @@
         "profile",
         "email"
       ]
+    },
+    {
+      "clientId": "nexus-user-admin",
+      "name": "Nexus User Admin",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "nexus-user-admin-secret",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect"
     }
   ],
   "roles": {
@@ -68,6 +80,14 @@
       "lastName": "User",
       "credentials": [{ "type": "password", "value": "user", "temporary": false }],
       "realmRoles": ["ROLE_USER"]
+    },
+    {
+      "username": "service-account-nexus-user-admin",
+      "enabled": true,
+      "serviceAccountClientId": "nexus-user-admin",
+      "clientRoles": {
+        "realm-management": ["manage-users"]
+      }
     }
   ]
 }
