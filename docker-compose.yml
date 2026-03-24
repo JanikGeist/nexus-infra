@@ -15,6 +15,7 @@ services:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/acme.json:/acme.json
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - ./traefik/plugins-local:/plugins-local:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     labels:
       - "traefik.enable=true"
@@ -29,6 +30,9 @@ services:
     container_name: mysql
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      KEYCLOAK_DB: ${KEYCLOAK_DB}
+      KEYCLOAK_USER: ${KEYCLOAK_USER}
+      KEYCLOAK_PW: ${KEYCLOAK_PW}
       NEXUS_AUTH_DB_PW: ${NEXUS_AUTH_DB_PW:-nexus_auth_pw}
       NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
     volumes:
@@ -38,6 +42,11 @@ services:
       - "3306:3306"
     networks:
       - nexus-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   keycloak:
     image: quay.io/keycloak/keycloak:24.0
@@ -53,7 +62,8 @@ services:
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
     networks:
       - nexus-net
 

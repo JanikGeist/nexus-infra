@@ -17,10 +17,9 @@ providers:
     watch: true
 
 experimental:
-  plugins:
+  localPlugins:
     jwt:
-      moduleName: "github.com/team-carepay/traefik-jwt-plugin"
-      version: "v0.7.1"
+      moduleName: "github.com/traefik-plugins/traefik-jwt-plugin"
 
 log:
   level: INFO

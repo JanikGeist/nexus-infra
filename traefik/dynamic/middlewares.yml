@@ -5,9 +5,10 @@ http:
     jwt-auth:
       plugin:
         jwt:
-          jwksUrl: "http://nexus-auth-web:80/auth/jwks"
-          cookieName: "nexus_jwt"
-          forwardHeaders:
+          Keys:
+            - "http://nexus-auth-web:80/auth/jwks"
+          JwtCookieKey: "nexus_jwt"
+          JwtHeaders:
             X-User-Id: "sub"
             X-User-Email: "email"
             X-User-Username: "username"
@@ -25,8 +26,8 @@ http:
     # Rate limiting for auth endpoints to prevent brute force
     auth-rate-limit:
       rateLimit:
-        average: 10
-        burst: 20
+        average: 60
+        burst: 120
         period: 1m
 
     strip-api-service:
