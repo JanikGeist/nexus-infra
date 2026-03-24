@@ -29,6 +29,8 @@ services:
     container_name: mysql
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      NEXUS_AUTH_DB_PW: ${NEXUS_AUTH_DB_PW:-nexus_auth_pw}
+      NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro

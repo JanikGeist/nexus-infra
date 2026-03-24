@@ -1,7 +1,31 @@
 {
   "realm": "nexus",
   "enabled": true,
-  "clients": [],
+  "clients": [
+    {
+      "clientId": "frontend_test",
+      "name": "Nexus Frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://nexus.localhost/auth/callback"
+      ],
+      "webOrigins": [
+        "http://nexus.localhost"
+      ],
+      "protocol": "openid-connect",
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email"
+      ]
+    }
+  ],
   "roles": {
     "realm": [
       { "name": "ROLE_ADMIN" },
