@@ -28,6 +28,14 @@ http:
       priority: 200
       service: auth
 
+    # Auth admin API — JWT validated, admin-only operations (role hierarchy)
+    api-auth:
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/auth`)"
+      entryPoints: [web]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
+      priority: 140
+      service: auth
+
     # Domain services — JWT validated, headers injected
     api-user-service:
       rule: "Host(`nexus.localhost`) && PathPrefix(`/api/user`)"
@@ -42,6 +50,13 @@ http:
       middlewares: [strip-user-headers, jwt-auth, strip-api-service]
       priority: 120
       service: whoami
+
+    api-svc-a:
+      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/svc-a`)"
+      entryPoints: [web]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
+      priority: 125
+      service: svc-a
 
     # Frontend — catch-all at root, no JWT validation (public pages + SPA)
     frontend:
@@ -73,6 +88,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://whoami:80"
+    svc-a:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-svc-a:3000"
     frontend:
       loadBalancer:
         servers:

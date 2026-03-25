@@ -26,3 +26,5 @@ experimental:
 
 log:
   level: INFO
+
+accessLog: {}
