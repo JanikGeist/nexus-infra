@@ -1,0 +1,118 @@
+services:
+  traefik:
+    image: traefik:3.6.4
+    container_name: traefik
+    restart: unless-stopped
+    networks:
+      - nexus-net
+    ports:
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:8080:8080"   # Dashboard — localhost only (SSH tunnel in prod)
+    environment:
+      # Set in .env for production deployment
+      NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
+      NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - ./traefik/plugins-local:/plugins-local:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.localhost`)"
+      - "traefik.http.routers.traefik-dashboard.entrypoints=web"
+      - "traefik.http.routers.traefik-dashboard.service=api@internal"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    logging:
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      KEYCLOAK_DB: ${KEYCLOAK_DB}
+      KEYCLOAK_USER: ${KEYCLOAK_USER}
+      KEYCLOAK_PW: ${KEYCLOAK_PW}
+      NEXUS_AUTH_DB_PW: ${NEXUS_AUTH_DB_PW:-nexus_auth_pw}
+      NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    # Port 3306 is NOT exposed to the host — services connect via Docker network.
+    # For local DB access use: docker exec -it mysql mysql -u root -p
+    networks:
+      - nexus-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: mysql
+      KC_DB_URL_HOST: mysql
+      KC_DB_URL_DATABASE: ${KEYCLOAK_DB}
+      KC_DB_USERNAME: ${KEYCLOAK_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_PW}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - nexus-net
+    logging:
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"
+
+  whoami:
+    image: traefik/whoami
+    networks:
+      - nexus-net
+    labels:
+      - "traefik.enable=false"
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+          cpus: "0.1"
+
+networks:
+  nexus-net:
+    external: true
+
+volumes:
+  mysql-data:

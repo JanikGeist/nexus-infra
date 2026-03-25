@@ -1,0 +1,45 @@
+http:
+  middlewares:
+    # JWT validation: reads nexus_jwt cookie, validates RS256 signature,
+    # injects user claims as X-User-* headers for downstream services.
+    jwt-auth:
+      plugin:
+        jwt:
+          Keys:
+            - "http://nexus-auth-web:80/auth/jwks"
+          JwtCookieKey: "nexus_jwt"
+          JwtHeaders:
+            X-User-Id: "sub"
+            X-User-Email: "email"
+            X-User-Username: "username"
+            X-User-Roles: "roles"
+
+    # Strips inbound X-User-* headers to prevent spoofing from external clients.
+    strip-user-headers:
+      headers:
+        customRequestHeaders:
+          X-User-Id: ""
+          X-User-Email: ""
+          X-User-Username: ""
+          X-User-Roles: ""
+
+    # Rate limiting for auth endpoints to prevent brute force
+    auth-rate-limit:
+      rateLimit:
+        average: 60
+        burst: 120
+        period: 1m
+
+    strip-api-service:
+      stripPrefixRegex:
+        regex:
+          - "^/api/[^/]+"
+
+    # HSTS — instructs browsers to always use HTTPS for this domain.
+    # Applied to all authenticated API routes.
+    hsts:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
