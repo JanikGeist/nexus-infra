@@ -7,9 +7,11 @@ entryPoints:
     http:
       encodedCharacters:
         allowEncodedSlash: true
-  # websecure prepared for later TLS enablement
-  # websecure:
-  #   address: ":443"
+  websecure:
+    address: ":443"
+    http:
+      encodedCharacters:
+        allowEncodedSlash: true
 
 providers:
   docker:

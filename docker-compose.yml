@@ -6,12 +6,15 @@ services:
     networks:
       - nexus-net
     ports:
-      - "80:80"       # HTTP
-      - "443:443"     # HTTPS
-      - "8080:8080"   # Dashboard
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:8080:8080"   # Dashboard — localhost only (SSH tunnel in prod)
+    environment:
+      # Set in .env for production deployment
+      NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
+      NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
-      - ./traefik/acme.json:/acme.json
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
       - ./traefik/plugins-local:/plugins-local:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -22,10 +25,20 @@ services:
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    logging:
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
 
   mysql:
     image: mysql:8.0
     container_name: mysql
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       KEYCLOAK_DB: ${KEYCLOAK_DB}
@@ -36,8 +49,8 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "3306:3306"
+    # Port 3306 is NOT exposed to the host — services connect via Docker network.
+    # For local DB access use: docker exec -it mysql mysql -u root -p
     networks:
       - nexus-net
     healthcheck:
@@ -45,9 +58,20 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"
 
   keycloak:
     image: quay.io/keycloak/keycloak:24.0
+    container_name: keycloak
+    restart: unless-stopped
     command: ["start-dev", "--import-realm"]
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
@@ -64,6 +88,15 @@ services:
         condition: service_healthy
     networks:
       - nexus-net
+    logging:
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"
 
   whoami:
     image: traefik/whoami
@@ -71,6 +104,11 @@ services:
       - nexus-net
     labels:
       - "traefik.enable=false"
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+          cpus: "0.1"
 
 networks:
   nexus-net:

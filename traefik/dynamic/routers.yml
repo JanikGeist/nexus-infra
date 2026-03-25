@@ -1,75 +1,92 @@
+{{/* Domain variables — set NEXUS_DOMAIN and NEXUS_KEYCLOAK_DOMAIN in nexus-infra/.env.
+     Defaults to *.localhost for local development. */}}
+{{ $domain := or (env "NEXUS_DOMAIN") "nexus.localhost" }}
+{{ $kcDomain := or (env "NEXUS_KEYCLOAK_DOMAIN") "keycloak.localhost" }}
+
 http:
   routers:
-    traefik:
-      rule: "Host(`traefik.localhost`)"
-      entryPoints: [web]
-      middlewares: []
-      service: api@internal
-
     # Auth service — public endpoints (no JWT validation needed)
     auth-public:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/auth/`)"
-      entryPoints: [web]
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/auth/`)"
+      entryPoints: [web, websecure]
       middlewares: [strip-user-headers, auth-rate-limit]
       priority: 150
       service: auth
+      tls:
+        certResolver: letsencrypt
 
     # Auth JWKS — public, needed by Traefik JWT plugin
     auth-jwks:
-      rule: "Host(`nexus.localhost`) && Path(`/auth/jwks`)"
-      entryPoints: [web]
+      rule: "Host(`{{ $domain }}`) && Path(`/auth/jwks`)"
+      entryPoints: [web, websecure]
       priority: 200
       service: auth
+      tls:
+        certResolver: letsencrypt
 
     # Forward-auth fallback — for Bearer token validation (external clients)
     auth-forward-auth:
-      rule: "Host(`nexus.localhost`) && Path(`/forward-auth`)"
-      entryPoints: [web]
+      rule: "Host(`{{ $domain }}`) && Path(`/forward-auth`)"
+      entryPoints: [web, websecure]
       priority: 200
       service: auth
+      tls:
+        certResolver: letsencrypt
 
     # Auth admin API — JWT validated, admin-only operations (role hierarchy)
     api-auth:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/auth`)"
-      entryPoints: [web]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/auth`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 140
       service: auth
+      tls:
+        certResolver: letsencrypt
 
     # Domain services — JWT validated, headers injected
     api-user-service:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/user`)"
-      entryPoints: [web]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/user`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 130
       service: user
+      tls:
+        certResolver: letsencrypt
 
     api-whoami:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/whoami`)"
-      entryPoints: [web]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/whoami`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 120
       service: whoami
+      tls:
+        certResolver: letsencrypt
 
     api-svc-a:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/api/svc-a`)"
-      entryPoints: [web]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service]
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-a`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 125
       service: svc-a
+      tls:
+        certResolver: letsencrypt
 
     # Frontend — catch-all at root, no JWT validation (public pages + SPA)
     frontend:
-      rule: "Host(`nexus.localhost`) && PathPrefix(`/`)"
-      entryPoints: [web]
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
+      entryPoints: [web, websecure]
       priority: 10
       service: frontend
+      tls:
+        certResolver: letsencrypt
 
     # Keycloak (browser-facing for PKCE login)
     keycloak-public:
-      rule: "Host(`keycloak.localhost`)"
-      entryPoints: [web]
+      rule: "Host(`{{ $kcDomain }}`)"
+      entryPoints: [web, websecure]
       service: keycloak
+      tls:
+        certResolver: letsencrypt
 
   services:
     auth:

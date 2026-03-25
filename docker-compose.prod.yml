@@ -1,0 +1,52 @@
+# Production overrides for nexus-infra.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Required .env variables (in addition to base .env):
+#   NEXUS_DOMAIN            e.g. yourdomain.com
+#   NEXUS_KEYCLOAK_DOMAIN   e.g. keycloak.yourdomain.com
+#   ACME_EMAIL              e.g. admin@yourdomain.com
+#
+# First-deploy sequence:
+#   1. Run with --import-realm once to seed the realm:
+#        docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+#          keycloak start --proxy-headers=xforwarded \
+#          --hostname=${NEXUS_KEYCLOAK_DOMAIN} --http-enabled=true --import-realm
+#   2. Then bring up normally (no --import-realm — avoids resetting client secrets):
+#        docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   3. Log in to Keycloak admin UI and:
+#        - Change admin password
+#        - Update frontend_test client redirect URIs to your real domain
+#        - Rotate nexus-user-admin client secret
+
+services:
+  traefik:
+    volumes:
+      # Override: mount production traefik config (ACME + HTTPS redirect + no dashboard)
+      - ./traefik/traefik.prod.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - ./traefik/plugins-local:/plugins-local:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./letsencrypt:/letsencrypt
+    environment:
+      NEXUS_DOMAIN: ${NEXUS_DOMAIN}
+      NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    labels:
+      # Disable the dev dashboard router in production
+      - "traefik.enable=false"
+
+  keycloak:
+    # Production mode: TLS termination by Traefik (http-enabled=true for internal traffic)
+    command:
+      - "start"
+      - "--proxy-headers=xforwarded"
+      - "--hostname=${NEXUS_KEYCLOAK_DOMAIN}"
+      - "--hostname-strict=true"
+      - "--http-enabled=true"
+    volumes:
+      # Mount only the production realm — excludes realm-nexus-dev-users.json
+      - ./keycloak/realm-nexus.json:/opt/keycloak/data/import/realm-nexus.json:ro
+
+networks:
+  nexus-net:
+    external: true

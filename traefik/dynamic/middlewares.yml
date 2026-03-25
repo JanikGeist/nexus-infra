@@ -34,3 +34,12 @@ http:
       stripPrefixRegex:
         regex:
           - "^/api/[^/]+"
+
+    # HSTS — instructs browsers to always use HTTPS for this domain.
+    # Applied to all authenticated API routes.
+    hsts:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true

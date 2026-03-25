@@ -1,0 +1,48 @@
+api:
+  dashboard: false
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      encodedCharacters:
+        allowEncodedSlash: true
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":443"
+    http:
+      encodedCharacters:
+        allowEncodedSlash: true
+
+# Let's Encrypt ACME — HTTP-01 challenge runs on the web entrypoint before
+# the redirect middleware, so port 80 must be publicly reachable.
+# Set ACME_EMAIL in nexus-infra/.env (or docker-compose.prod.yml environment).
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: ${ACME_EMAIL}
+      storage: /letsencrypt/acme.json
+      httpChallenge:
+        entryPoint: web
+
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+  file:
+    directory: "/etc/traefik/dynamic"
+    watch: true
+
+experimental:
+  localPlugins:
+    jwt:
+      moduleName: "github.com/traefik-plugins/traefik-jwt-plugin"
+
+log:
+  level: INFO
+
+accessLog: {}
