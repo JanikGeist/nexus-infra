@@ -1,4 +1,4 @@
-.PHONY: start stop logs
+.PHONY: start stop logs seed-dev
 
 start:
 	docker compose up -d
@@ -8,3 +8,16 @@ stop:
 
 logs:
 	docker compose logs -f
+
+# Import dev test users (admin/admin and user/user) into the running Keycloak.
+# Reads KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD from .env.
+seed-dev:
+	@set -a && . ./.env && set +a && \
+	docker cp keycloak/seeds/realm-nexus-dev-users.json keycloak:/tmp/dev-users.json && \
+	docker exec keycloak /opt/keycloak/bin/kcadm.sh config credentials \
+	    --server http://localhost:8080 --realm master \
+	    --user "$$KEYCLOAK_ADMIN" --password "$$KEYCLOAK_ADMIN_PASSWORD" && \
+	docker exec keycloak /opt/keycloak/bin/kcadm.sh create partialImport \
+	    -r nexus -s ifResourceExists=SKIP -f /tmp/dev-users.json && \
+	docker exec keycloak rm /tmp/dev-users.json && \
+	echo "Dev users imported."
