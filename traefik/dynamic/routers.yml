@@ -73,6 +73,15 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    api-svc-b:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-b`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 125
+      service: svc-b{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Frontend — catch-all at root, no JWT validation (public pages + SPA)
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
@@ -111,6 +120,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-svc-a:3000"
+    svc-b:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-svc-b:3000"
     frontend:
       loadBalancer:
         servers:
