@@ -30,6 +30,7 @@ services:
     environment:
       NEXUS_DOMAIN: ${NEXUS_DOMAIN}
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN}
+      NEXUS_CERT_RESOLVER: letsencrypt
       # Traefik reads ACME email via its own env var naming convention
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${ACME_EMAIL}
     labels:

@@ -2,6 +2,8 @@
      Defaults to *.localhost for local development. */}}
 {{ $domain := or (env "NEXUS_DOMAIN") "nexus.localhost" }}
 {{ $kcDomain := or (env "NEXUS_KEYCLOAK_DOMAIN") "keycloak.localhost" }}
+{{/* Set NEXUS_CERT_RESOLVER=letsencrypt in production. Leave unset locally. */}}
+{{ $certResolver := env "NEXUS_CERT_RESOLVER" }}
 
 http:
   routers:
@@ -11,27 +13,27 @@ http:
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, auth-rate-limit]
       priority: 150
-      service: auth
+      service: auth{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     # Auth JWKS — public, needed by Traefik JWT plugin
     auth-jwks:
       rule: "Host(`{{ $domain }}`) && Path(`/auth/jwks`)"
       entryPoints: [web, websecure]
       priority: 200
-      service: auth
+      service: auth{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     # Forward-auth fallback — for Bearer token validation (external clients)
     auth-forward-auth:
       rule: "Host(`{{ $domain }}`) && Path(`/forward-auth`)"
       entryPoints: [web, websecure]
       priority: 200
-      service: auth
+      service: auth{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     # Auth admin API — JWT validated, admin-only operations (role hierarchy)
     api-auth:
@@ -39,9 +41,9 @@ http:
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 140
-      service: auth
+      service: auth{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     # Domain services — JWT validated, headers injected
     api-user-service:
@@ -49,44 +51,44 @@ http:
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 130
-      service: user
+      service: user{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     api-whoami:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/whoami`)"
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 120
-      service: whoami
+      service: whoami{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     api-svc-a:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-a`)"
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
       priority: 125
-      service: svc-a
+      service: svc-a{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     # Frontend — catch-all at root, no JWT validation (public pages + SPA)
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
       entryPoints: [web, websecure]
       priority: 10
-      service: frontend
+      service: frontend{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
     # Keycloak (browser-facing for PKCE login)
     keycloak-public:
       rule: "Host(`{{ $kcDomain }}`)"
       entryPoints: [web, websecure]
-      service: keycloak
+      service: keycloak{{ if $certResolver }}
       tls:
-        certResolver: letsencrypt
+        certResolver: {{ $certResolver }}{{ end }}
 
   services:
     auth:
