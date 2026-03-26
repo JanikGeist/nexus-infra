@@ -13,6 +13,7 @@ services:
       # Set in .env for production deployment
       NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
+      NEXUS_CERT_RESOLVER: ${NEXUS_CERT_RESOLVER:-}
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
@@ -82,7 +83,7 @@ services:
       KC_DB_USERNAME: ${KEYCLOAK_USER}
       KC_DB_PASSWORD: ${KEYCLOAK_PW}
     volumes:
-      - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak/import:/opt/keycloak/data/import:ro
     depends_on:
       mysql:
         condition: service_healthy
