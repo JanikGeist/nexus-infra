@@ -1,7 +1,8 @@
-{{/* Domain variables — set NEXUS_DOMAIN and NEXUS_KEYCLOAK_DOMAIN in nexus-infra/.env.
+{{/* Domain variables — set NEXUS_DOMAIN, NEXUS_KEYCLOAK_DOMAIN, and NEXUS_MINIO_DOMAIN in nexus-infra/.env.
      Defaults to *.localhost for local development. */}}
 {{ $domain := or (env "NEXUS_DOMAIN") "nexus.localhost" }}
 {{ $kcDomain := or (env "NEXUS_KEYCLOAK_DOMAIN") "keycloak.localhost" }}
+{{ $minioDomain := or (env "NEXUS_MINIO_DOMAIN") "minio.localhost" }}
 {{/* Set NEXUS_CERT_RESOLVER=letsencrypt in production. Leave unset locally. */}}
 {{ $certResolver := env "NEXUS_CERT_RESOLVER" }}
 
@@ -64,6 +65,26 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Files service — public health check (no JWT)
+    files-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/files/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 136
+      service: files{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Files service — JWT validated
+    api-files:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 135
+      service: files{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     api-svc-a:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-a`)"
       entryPoints: [web, websecure]
@@ -99,6 +120,14 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # MinIO S3 API (presigned upload/download URLs)
+    minio-api:
+      rule: "Host(`{{ $minioDomain }}`)"
+      entryPoints: [web, websecure]
+      service: minio{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
   services:
     auth:
       loadBalancer:
@@ -124,6 +153,14 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-svc-b:3000"
+    files:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-files:3000"
+    minio:
+      loadBalancer:
+        servers:
+          - url: "http://minio:9000"
     frontend:
       loadBalancer:
         servers:

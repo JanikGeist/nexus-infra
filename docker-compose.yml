@@ -13,6 +13,7 @@ services:
       # Set in .env for production deployment
       NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
+      NEXUS_MINIO_DOMAIN: ${NEXUS_MINIO_DOMAIN:-minio.localhost}
       NEXUS_CERT_RESOLVER: ${NEXUS_CERT_RESOLVER:-}
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
@@ -36,6 +37,34 @@ services:
           memory: 256m
           cpus: "0.5"
 
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_SERVER_URL: ${MINIO_SERVER_URL:-http://minio.localhost}
+    volumes:
+      - minio-data:/data
+    networks:
+      - nexus-net
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+
   mysql:
     image: mysql:8.0
     container_name: mysql
@@ -47,6 +76,7 @@ services:
       KEYCLOAK_PW: ${KEYCLOAK_PW}
       NEXUS_AUTH_DB_PW: ${NEXUS_AUTH_DB_PW:-nexus_auth_pw}
       NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
+      NEXUS_FILES_DB_PW: ${NEXUS_FILES_DB_PW:-nexus_files_pw}
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
@@ -117,3 +147,4 @@ networks:
 
 volumes:
   mysql-data:
+  minio-data:
