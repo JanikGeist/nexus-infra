@@ -2,7 +2,6 @@
      Defaults to *.localhost for local development. */}}
 {{ $domain := or (env "NEXUS_DOMAIN") "nexus.localhost" }}
 {{ $kcDomain := or (env "NEXUS_KEYCLOAK_DOMAIN") "keycloak.localhost" }}
-{{ $minioDomain := or (env "NEXUS_MINIO_DOMAIN") "minio.localhost" }}
 {{/* Set NEXUS_CERT_RESOLVER=letsencrypt in production. Leave unset locally. */}}
 {{ $certResolver := env "NEXUS_CERT_RESOLVER" }}
 
@@ -120,13 +119,6 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # MinIO S3 API (presigned upload/download URLs)
-    minio-api:
-      rule: "Host(`{{ $minioDomain }}`)"
-      entryPoints: [web, websecure]
-      service: minio{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
 
   services:
     auth:
@@ -157,11 +149,16 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-files:3000"
-    minio:
-      loadBalancer:
-        servers:
-          - url: "http://minio:9000"
+        responseForwarding:
+          flushInterval: "100ms"
+      serversTransport: files-transport
     frontend:
       loadBalancer:
         servers:
           - url: "http://nexus-frontend:3000"
+
+serversTransports:
+  files-transport:
+    forwardingTimeouts:
+      responseHeaderTimeout: "300s"
+      idleConnTimeout: "90s"

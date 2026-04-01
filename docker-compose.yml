@@ -13,7 +13,6 @@ services:
       # Set in .env for production deployment
       NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
-      NEXUS_MINIO_DOMAIN: ${NEXUS_MINIO_DOMAIN:-minio.localhost}
       NEXUS_CERT_RESOLVER: ${NEXUS_CERT_RESOLVER:-}
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
@@ -45,7 +44,6 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-      MINIO_SERVER_URL: ${MINIO_SERVER_URL:-http://minio.localhost}
     volumes:
       - minio-data:/data
     networks:
@@ -98,7 +96,8 @@ services:
         limits:
           memory: 512m
           cpus: "1.0"
-
+    ports:
+      - "127.0.0.1:3306:3306"
   keycloak:
     image: quay.io/keycloak/keycloak:24.0
     container_name: keycloak
