@@ -200,7 +200,14 @@ func New(_ context.Context, next http.Handler, config *Config, _ string) (http.H
 func (jwtPlugin *JwtPlugin) BackgroundRefresh() {
 	for {
 		jwtPlugin.FetchKeys()
-		time.Sleep(15 * time.Minute) // 15 min
+		jwtPlugin.keysMu.RLock()
+		empty := len(jwtPlugin.keys) == 0
+		jwtPlugin.keysMu.RUnlock()
+		if empty {
+			time.Sleep(10 * time.Second) // retry quickly until keys are loaded
+		} else {
+			time.Sleep(15 * time.Minute) // normal refresh interval
+		}
 	}
 }
 
