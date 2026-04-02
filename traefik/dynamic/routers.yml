@@ -157,8 +157,8 @@ http:
         servers:
           - url: "http://nexus-frontend:3000"
 
-serversTransports:
-  files-transport:
-    forwardingTimeouts:
-      responseHeaderTimeout: "300s"
-      idleConnTimeout: "90s"
+  serversTransports:
+    files-transport:
+      forwardingTimeouts:
+        responseHeaderTimeout: "300s"
+        idleConnTimeout: "90s"
