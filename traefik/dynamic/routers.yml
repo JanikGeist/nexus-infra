@@ -151,7 +151,7 @@ http:
           - url: "http://nexus-files:3000"
         responseForwarding:
           flushInterval: "100ms"
-      serversTransport: files-transport
+        serversTransport: files-transport
     frontend:
       loadBalancer:
         servers:
