@@ -36,6 +36,33 @@ services:
           memory: 256m
           cpus: "0.5"
 
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio-data:/data
+    networks:
+      - nexus-net
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+
   mysql:
     image: mysql:8.0
     container_name: mysql
@@ -47,6 +74,7 @@ services:
       KEYCLOAK_PW: ${KEYCLOAK_PW}
       NEXUS_AUTH_DB_PW: ${NEXUS_AUTH_DB_PW:-nexus_auth_pw}
       NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
+      NEXUS_FILES_DB_PW: ${NEXUS_FILES_DB_PW:-nexus_files_pw}
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
@@ -68,7 +96,8 @@ services:
         limits:
           memory: 512m
           cpus: "1.0"
-
+    ports:
+      - "127.0.0.1:3306:3306"
   keycloak:
     image: quay.io/keycloak/keycloak:24.0
     container_name: keycloak
@@ -117,3 +146,4 @@ networks:
 
 volumes:
   mysql-data:
+  minio-data:

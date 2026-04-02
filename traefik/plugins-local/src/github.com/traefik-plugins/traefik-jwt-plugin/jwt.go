@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -65,6 +66,7 @@ type JwtPlugin struct {
 	payloadFields      []string
 	required           bool
 	jwkEndpoints       []*url.URL
+	keysMu             sync.RWMutex
 	keys               map[string]interface{}
 	alg                string
 	opaHeaders         map[string]string
@@ -235,6 +237,7 @@ func (jwtPlugin *JwtPlugin) ParseKeys(certificates []string) error {
 func (jwtPlugin *JwtPlugin) FetchKeys() {
 	logInfo(fmt.Sprintf("FetchKeys - #%d jwkEndpoints to fetch", len(jwtPlugin.jwkEndpoints))).
 		print()
+	newKeys := make(map[string]interface{})
 	for _, u := range jwtPlugin.jwkEndpoints {
 		req, err := http.NewRequest("GET", u.String(), nil)
 		if err != nil {
@@ -281,7 +284,7 @@ func (jwtPlugin *JwtPlugin) FetchKeys() {
 					ptr := new(rsa.PublicKey)
 					ptr.N = new(big.Int).SetBytes(nBytes)
 					ptr.E = int(new(big.Int).SetBytes(eBytes).Uint64())
-					jwtPlugin.keys[key.Kid] = ptr
+					newKeys[key.Kid] = ptr
 				}
 			case "EC":
 				{
@@ -323,7 +326,7 @@ func (jwtPlugin *JwtPlugin) FetchKeys() {
 					ptr.Curve = crv
 					ptr.X = new(big.Int).SetBytes(xBytes)
 					ptr.Y = new(big.Int).SetBytes(yBytes)
-					jwtPlugin.keys[key.Kid] = ptr
+					newKeys[key.Kid] = ptr
 				}
 			case "oct":
 				{
@@ -337,11 +340,16 @@ func (jwtPlugin *JwtPlugin) FetchKeys() {
 							break
 						}
 					}
-					jwtPlugin.keys[key.Kid] = kBytes
+					newKeys[key.Kid] = kBytes
 				}
 			}
 		}
 	}
+	jwtPlugin.keysMu.Lock()
+	for k, v := range newKeys {
+		jwtPlugin.keys[k] = v
+	}
+	jwtPlugin.keysMu.Unlock()
 }
 
 func (jwtPlugin *JwtPlugin) ServeHTTP(rw http.ResponseWriter, request *http.Request) {
@@ -564,18 +572,24 @@ func (jwtPlugin *JwtPlugin) VerifyToken(jwtToken *JWT) error {
 	if jwtPlugin.alg != "" && jwtToken.Header.Alg != jwtPlugin.alg {
 		return fmt.Errorf("incorrect alg, expected %s got %s", jwtPlugin.alg, jwtToken.Header.Alg)
 	}
+	jwtPlugin.keysMu.RLock()
 	key, ok := jwtPlugin.keys[jwtToken.Header.Kid]
 	if ok {
+		jwtPlugin.keysMu.RUnlock()
 		return a.verify(key, a.hash, jwtToken.Plaintext, jwtToken.Signature)
-	} else {
-		for _, key := range jwtPlugin.keys {
-			err := a.verify(key, a.hash, jwtToken.Plaintext, jwtToken.Signature)
-			if err == nil {
-				return nil
-			}
-		}
-		return fmt.Errorf("token validation failed")
 	}
+	keys := make([]interface{}, 0, len(jwtPlugin.keys))
+	for _, k := range jwtPlugin.keys {
+		keys = append(keys, k)
+	}
+	jwtPlugin.keysMu.RUnlock()
+	for _, key := range keys {
+		err := a.verify(key, a.hash, jwtToken.Plaintext, jwtToken.Signature)
+		if err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("token validation failed")
 }
 
 func (jwtPlugin *JwtPlugin) CheckOpa(request *http.Request, token *JWT, rw http.ResponseWriter) (int, error) {
