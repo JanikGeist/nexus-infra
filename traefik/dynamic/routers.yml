@@ -95,6 +95,46 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Sharing service — health check (no JWT)
+    sharing-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/sharing/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 133
+      service: sharing{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Sharing service — public link endpoints (no JWT — intentionally unauthenticated)
+    sharing-public:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/sharing/public/`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 132
+      service: sharing{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Sharing service — JWT validated API
+    api-sharing:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/sharing`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 131
+      service: sharing{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Files public access — no Traefik JWT; nexus-files validates X-Share-Access-Token locally
+    files-public-access:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 137
+      service: files{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Svc-A public health check (no JWT)
     svc-a-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/svc-a/health`)"
@@ -183,6 +223,10 @@ http:
         responseForwarding:
           flushInterval: "100ms"
         serversTransport: files-transport
+    sharing:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-sharing:3000"
     frontend:
       loadBalancer:
         servers:
