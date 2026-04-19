@@ -155,16 +155,6 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Notifications service — channel list (no JWT — needed to render share UI before auth is checked)
-    notifications-channels:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/channels`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 130
-      service: notifications{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
     # Notifications service — JWT validated
     api-notifications:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/notifications`)"
