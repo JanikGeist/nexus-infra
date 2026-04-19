@@ -135,6 +135,46 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Notifications service — public health check (no JWT)
+    notifications-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 129
+      service: notifications{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Notifications service — VAPID public key (no JWT — needed before auth to register SW)
+    notifications-vapid:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/vapid-public-key`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 130
+      service: notifications{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Notifications service — channel list (no JWT — needed to render share UI before auth is checked)
+    notifications-channels:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/channels`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 130
+      service: notifications{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Notifications service — JWT validated
+    api-notifications:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/notifications`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 128
+      service: notifications{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Svc-A public health check (no JWT)
     svc-a-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/svc-a/health`)"
@@ -227,6 +267,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-sharing:3000"
+    notifications:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-notifications:3000"
     frontend:
       loadBalancer:
         servers:
