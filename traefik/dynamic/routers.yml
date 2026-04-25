@@ -125,12 +125,22 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Files public access — no Traefik JWT; nexus-files validates X-Share-Access-Token locally
+    # Files public access — no Traefik JWT; X-Share-Access-Token validated locally
     files-public-access:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/`)"
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/public/`)"
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, strip-api-service]
       priority: 137
+      service: files{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Files user-share access — Traefik JWT required; X-User-Id injected and trusted
+    files-user-shared:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/user/`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 138
       service: files{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
