@@ -175,44 +175,6 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Svc-A public health check (no JWT)
-    svc-a-health:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/svc-a/health`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 126
-      service: svc-a{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    api-svc-a:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-a`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
-      priority: 125
-      service: svc-a{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Svc-B public health check (no JWT)
-    svc-b-health:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/svc-b/health`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 126
-      service: svc-b{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    api-svc-b:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-b`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
-      priority: 125
-      service: svc-b{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
     # Frontend — catch-all at root, no JWT validation (public pages + SPA)
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
@@ -248,14 +210,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://whoami:80"
-    svc-a:
-      loadBalancer:
-        servers:
-          - url: "http://nexus-svc-a:3000"
-    svc-b:
-      loadBalancer:
-        servers:
-          - url: "http://nexus-svc-b:3000"
     files:
       loadBalancer:
         servers:
