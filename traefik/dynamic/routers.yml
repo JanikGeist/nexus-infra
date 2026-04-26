@@ -125,9 +125,9 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Files public access — no Traefik JWT; nexus-files validates X-Share-Access-Token locally
+    # Files public access — no Traefik JWT; X-Share-Access-Token validated locally
     files-public-access:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/`)"
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/public/`)"
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, strip-api-service]
       priority: 137
@@ -135,41 +135,43 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Svc-A public health check (no JWT)
-    svc-a-health:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/svc-a/health`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 126
-      service: svc-a{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    api-svc-a:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-a`)"
+    # Files user-share access — Traefik JWT required; X-User-Id injected and trusted
+    files-user-shared:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/user/`)"
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
-      priority: 125
-      service: svc-a{{ if $certResolver }}
+      priority: 138
+      service: files{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Svc-B public health check (no JWT)
-    svc-b-health:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/svc-b/health`)"
+    # Notifications service — public health check (no JWT)
+    notifications-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/health`)"
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, strip-api-service]
-      priority: 126
-      service: svc-b{{ if $certResolver }}
+      priority: 129
+      service: notifications{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    api-svc-b:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/svc-b`)"
+    # Notifications service — VAPID public key (no JWT — needed before auth to register SW)
+    notifications-vapid:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/vapid-public-key`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 130
+      service: notifications{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Notifications service — JWT validated
+    api-notifications:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/notifications`)"
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
-      priority: 125
-      service: svc-b{{ if $certResolver }}
+      priority: 128
+      service: notifications{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
@@ -208,14 +210,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://whoami:80"
-    svc-a:
-      loadBalancer:
-        servers:
-          - url: "http://nexus-svc-a:3000"
-    svc-b:
-      loadBalancer:
-        servers:
-          - url: "http://nexus-svc-b:3000"
     files:
       loadBalancer:
         servers:
@@ -227,6 +221,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-sharing:3000"
+    notifications:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-notifications:3000"
     frontend:
       loadBalancer:
         servers:
