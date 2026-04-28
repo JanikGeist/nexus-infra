@@ -175,6 +175,66 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Devices service — public health check (no JWT)
+    devices-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 127
+      service: devices{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Devices service — public endpoints: claim (pairing) + firmware download (no JWT)
+    devices-public:
+      rule: "Host(`{{ $domain }}`) && (Path(`/api/devices/claim`) || PathPrefix(`/api/devices/firmware`))"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 126
+      service: devices{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Devices service — JWT validated
+    api-devices:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/devices`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 125
+      service: devices{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Plants service — public health check (no JWT)
+    plants-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/plants/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 124
+      service: plants{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Plants readings endpoint — device-facing, no JWT (device authenticates via X-Device-Secret)
+    plants-readings:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/plants/readings`) && Method(`POST`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 123
+      service: plants{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Plants service — JWT validated
+    api-plants:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/plants`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 122
+      service: plants{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Frontend — catch-all at root, no JWT validation (public pages + SPA)
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
@@ -225,6 +285,14 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-notifications:3000"
+    devices:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-devices:3000"
+    plants:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-plants:3000"
     frontend:
       loadBalancer:
         servers:
