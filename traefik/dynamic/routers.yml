@@ -195,11 +195,11 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Devices service — JWT validated
-    api-devices:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/devices`)"
+    # Devices telemetry — device-facing, no JWT (device authenticates via X-Device-Secret)
+    devices-telemetry:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/telemetry`) && Method(`POST`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, strip-api-service]
       priority: 125
       service: devices{{ if $certResolver }}
       tls:
@@ -211,16 +211,6 @@ http:
       entryPoints: [web, websecure]
       middlewares: [strip-user-headers, strip-api-service]
       priority: 124
-      service: plants{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Plants readings endpoint — device-facing, no JWT (device authenticates via X-Device-Secret)
-    plants-readings:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/plants/readings`) && Method(`POST`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 123
       service: plants{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
