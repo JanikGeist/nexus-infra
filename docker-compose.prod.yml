@@ -33,6 +33,8 @@ services:
       NEXUS_CERT_RESOLVER: letsencrypt
       # Traefik reads ACME email via its own env var naming convention
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${ACME_EMAIL}
+      NEXUS_HA_UPSTREAM: ${NEXUS_HA_UPSTREAM}
+      NEXUS_HA_DOMAIN: ${NEXUS_HA_DOMAIN}
     labels:
       # Disable the dev dashboard router in production
       - "traefik.enable=false"
