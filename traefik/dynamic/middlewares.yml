@@ -41,6 +41,14 @@ http:
       replacePath:
         path: "/api/"
 
+    # Strips X-Forwarded-For before forwarding to Home Assistant.
+    # HA sees 127.0.0.1 (Tailscale addon loopback) as client IP, which matches
+    # the trusted_networks rule — Traefik JWT is the real auth gate.
+    ha-strip-forwarded:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-For: ""
+
     # HSTS — instructs browsers to always use HTTPS for this domain.
     # Applied to all authenticated API routes.
     hsts:
