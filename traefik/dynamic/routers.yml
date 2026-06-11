@@ -176,7 +176,7 @@ http:
       service: notifications{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
-
+        
     # Home Assistant — JWT protected, proxied through Tailscale to home machine
     ha:
       rule: "Host(`{{ $haDomain }}`)"
@@ -194,6 +194,54 @@ http:
       middlewares: [strip-user-headers, ha-health-rewrite]
       priority: 121
       service: ha{{ if $certResolver }}
+
+    # Devices service — public health check (no JWT)
+    devices-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 127
+      service: devices{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Devices service — public endpoints: claim (pairing) + firmware download (no JWT)
+    devices-public:
+      rule: "Host(`{{ $domain }}`) && (Path(`/api/devices/claim`) || PathPrefix(`/api/devices/firmware`))"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 126
+      service: devices{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Devices telemetry — device-facing, no JWT (device authenticates via X-Device-Secret)
+    devices-telemetry:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/telemetry`) && Method(`POST`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 125
+      service: devices{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Plants service — public health check (no JWT)
+    plants-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/plants/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 124
+      service: plants{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Plants service — JWT validated
+    api-plants:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/plants`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      priority: 122
+      service: plants{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
@@ -251,6 +299,14 @@ http:
       loadBalancer:
         servers:
           - url: "{{ $haUpstream }}"
+    devices:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-devices:3000"
+    plants:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-plants:3000"
     frontend:
       loadBalancer:
         servers:
