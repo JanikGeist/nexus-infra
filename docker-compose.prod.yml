@@ -62,6 +62,7 @@ services:
       TS_AUTHKEY: "${TS_AUTHKEY}"
       TS_STATE_DIR: /var/lib/tailscale
       TS_HOSTNAME: nexus-vps
+      TS_USERSPACE: "false"
     restart: unless-stopped
 
 networks:
