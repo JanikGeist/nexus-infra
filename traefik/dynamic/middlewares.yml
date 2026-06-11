@@ -35,6 +35,12 @@ http:
         regex:
           - "^/api/[^/]+"
 
+    # Rewrites /api/ha/health → /api/ before forwarding to Home Assistant.
+    # HA's /api/ returns {"message":"API running."} for trusted proxies without auth.
+    ha-health-rewrite:
+      replacePath:
+        path: "/api/"
+
     # HSTS — instructs browsers to always use HTTPS for this domain.
     # Applied to all authenticated API routes.
     hsts:

@@ -49,6 +49,24 @@ services:
       # Mount only the production realm — excludes realm-nexus-dev-users.json
       - ./keycloak/import/realm-nexus.json:/opt/keycloak/data/import/realm-nexus.json:ro
 
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
+    hostname: nexus-vps
+    network_mode: host
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes:
+      - /dev/net/tun:/dev/net/tun
+      - tailscale-state:/var/lib/tailscale
+    environment:
+      TS_AUTHKEY: "${TS_AUTHKEY}"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_HOSTNAME: nexus-vps
+    restart: unless-stopped
+
 networks:
   nexus-net:
     external: true
+
+volumes:
+  tailscale-state:

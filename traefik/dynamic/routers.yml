@@ -4,6 +4,8 @@
 {{ $kcDomain := or (env "NEXUS_KEYCLOAK_DOMAIN") "keycloak.localhost" }}
 {{/* Set NEXUS_CERT_RESOLVER=letsencrypt in production. Leave unset locally. */}}
 {{ $certResolver := env "NEXUS_CERT_RESOLVER" }}
+{{ $haDomain := or (env "NEXUS_HA_DOMAIN") (printf "ha.%s" $domain) }}
+{{ $haUpstream := or (env "NEXUS_HA_UPSTREAM") "http://tailscale-pending:8123" }}
 
 http:
   routers:
@@ -174,6 +176,24 @@ http:
       service: notifications{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
+        
+    # Home Assistant — JWT protected, proxied through Tailscale to home machine
+    ha:
+      rule: "Host(`{{ $haDomain }}`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, jwt-auth, hsts]
+      priority: 50
+      service: ha{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Home Assistant health endpoint — same-origin proxy for dashboard health dot
+    ha-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/ha/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, ha-health-rewrite]
+      priority: 121
+      service: ha{{ if $certResolver }}
 
     # Devices service — public health check (no JWT)
     devices-health:
@@ -275,6 +295,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-notifications:3000"
+    ha:
+      loadBalancer:
+        servers:
+          - url: "{{ $haUpstream }}"
     devices:
       loadBalancer:
         servers:
