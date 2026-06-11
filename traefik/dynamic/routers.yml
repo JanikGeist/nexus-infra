@@ -194,6 +194,8 @@ http:
       middlewares: [strip-user-headers, ha-health-rewrite]
       priority: 121
       service: ha{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
 
     # Devices service — public health check (no JWT)
     devices-health:
