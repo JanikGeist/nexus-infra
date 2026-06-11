@@ -181,7 +181,7 @@ http:
     ha:
       rule: "Host(`{{ $haDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, hsts]
+      middlewares: [strip-user-headers, jwt-auth, hsts, ha-strip-forwarded]
       priority: 50
       service: ha{{ if $certResolver }}
       tls:
