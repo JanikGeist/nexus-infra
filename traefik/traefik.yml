@@ -21,11 +21,6 @@ providers:
     directory: "/etc/traefik/dynamic"
     watch: true
 
-experimental:
-  localPlugins:
-    jwt:
-      moduleName: "github.com/traefik-plugins/traefik-jwt-plugin"
-
 log:
   level: INFO
 

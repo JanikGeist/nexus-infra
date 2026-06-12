@@ -13,11 +13,11 @@ services:
       # Set in .env for production deployment
       NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
+      NEXUS_LOGIN_DOMAIN: ${NEXUS_LOGIN_DOMAIN:-}
       NEXUS_CERT_RESOLVER: ${NEXUS_CERT_RESOLVER:-}
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
-      - ./traefik/plugins-local:/plugins-local:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     labels:
       - "traefik.enable=true"
@@ -105,7 +105,6 @@ services:
       KEYCLOAK_DB: ${KEYCLOAK_DB}
       KEYCLOAK_USER: ${KEYCLOAK_USER}
       KEYCLOAK_PW: ${KEYCLOAK_PW}
-      NEXUS_AUTH_DB_PW: ${NEXUS_AUTH_DB_PW:-nexus_auth_pw}
       NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
       NEXUS_FILES_DB_PW: ${NEXUS_FILES_DB_PW:-nexus_files_pw}
     volumes:
@@ -160,6 +159,53 @@ services:
         limits:
           memory: 1g
           cpus: "1.0"
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3
+    container_name: oauth2-proxy
+    restart: unless-stopped
+    environment:
+      OAUTH2_PROXY_PROVIDER: keycloak-oidc
+      OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_PROXY_CLIENT_ID:-oauth2-proxy}
+      OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_PROXY_CLIENT_SECRET:-oauth2-proxy-secret}
+      # Must match the issuer the browser sees — Keycloak derives it from the
+      # request host, so this is the public Keycloak URL, not keycloak:8080.
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${OAUTH2_PROXY_OIDC_ISSUER_URL:-http://keycloak.localhost/realms/nexus}
+      OAUTH2_PROXY_REDIRECT_URL: ${OAUTH2_PROXY_REDIRECT_URL:-http://login.nexus.localhost/oauth2/callback}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?generate with openssl rand -base64 32}
+      OAUTH2_PROXY_COOKIE_DOMAINS: ${OAUTH2_PROXY_COOKIE_DOMAINS:-.nexus.localhost}
+      OAUTH2_PROXY_WHITELIST_DOMAINS: ${OAUTH2_PROXY_WHITELIST_DOMAINS:-.nexus.localhost}
+      OAUTH2_PROXY_COOKIE_SECURE: ${OAUTH2_PROXY_COOKIE_SECURE:-false}
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      # Keycloak is our own IdP — email verification is not the trust boundary.
+      OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL: "true"
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_PASS_ACCESS_TOKEN: "false"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      # Forward-auth only — no upstream to proxy; /oauth2/auth is the endpoint Traefik calls.
+      OAUTH2_PROXY_UPSTREAMS: static://202
+    extra_hosts:
+      # Resolve the public Keycloak hostname via the host's Traefik so OIDC
+      # discovery sees the same issuer the browser does.
+      - "${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}:host-gateway"
+    depends_on:
+      - keycloak
+    networks:
+      - nexus-net
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
 
   whoami:
     image: traefik/whoami
