@@ -163,6 +163,20 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Home Assistant auth + OIDC endpoints — public, HA authenticates these
+    # itself. The Keycloak → HA OIDC callback carries code/state as query
+    # params; behind oauth2-auth, an expired proxy session sends the browser
+    # through ha-login-redirect (fixed rd) and the params are lost
+    # ("Missing code or state parameter").
+    ha-auth:
+      rule: "Host(`{{ $haDomain }}`) && PathPrefix(`/auth/`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, hsts]
+      priority: 60
+      service: ha{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Home Assistant — session validated via oauth2-auth forward auth.
     # ha-login-redirect catches 401s and redirects the browser to the sign-in page.
     # X-Forwarded-* headers pass through: HA needs X-Forwarded-Proto (and an
