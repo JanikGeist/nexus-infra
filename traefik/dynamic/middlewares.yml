@@ -1,27 +1,32 @@
+{{/* Domain variables — mirrors routers.yml so ha-login-redirect can build the redirect URI. */}}
+{{ $domain := or (env "NEXUS_DOMAIN") "nexus.localhost" }}
+{{ $haDomain := or (env "NEXUS_HA_DOMAIN") (printf "ha.%s" $domain) }}
+
 http:
   middlewares:
-    # JWT validation: reads nexus_jwt cookie, validates RS256 signature,
-    # injects user claims as X-User-* headers for downstream services.
-    jwt-auth:
-      plugin:
-        jwt:
-          Keys:
-            - "http://nexus-auth-web:80/auth/jwks"
-          JwtCookieKey: "nexus_jwt"
-          JwtHeaders:
-            X-User-Id: "sub"
-            X-User-Email: "email"
-            X-User-Username: "username"
-            X-User-Roles: "roles"
+    # Session check via OAuth2 Proxy forward auth.
+    # oauth2-proxy validates the _oauth2_proxy session cookie (backed by Keycloak OIDC)
+    # and returns the identity headers below; Traefik copies them onto the request.
+    # X-Auth-Request-User carries the Keycloak sub (UUID) — the canonical user ID.
+    # X-Auth-Request-Groups carries realm roles as "role:ROLE_X" entries.
+    oauth2-auth:
+      forwardAuth:
+        address: "http://oauth2-proxy:4180/oauth2/auth"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+          - X-Auth-Request-Preferred-Username
+          - X-Auth-Request-Groups
 
-    # Strips inbound X-User-* headers to prevent spoofing from external clients.
+    # Strips inbound identity headers to prevent spoofing from external clients.
     strip-user-headers:
       headers:
         customRequestHeaders:
-          X-User-Id: ""
-          X-User-Email: ""
-          X-User-Username: ""
-          X-User-Roles: ""
+          X-Auth-Request-User: ""
+          X-Auth-Request-Email: ""
+          X-Auth-Request-Preferred-Username: ""
+          X-Auth-Request-Groups: ""
 
     # Rate limiting for auth endpoints to prevent brute force
     auth-rate-limit:
@@ -41,25 +46,24 @@ http:
       replacePath:
         path: "/api/"
 
-    # JWT validation via Keycloak JWKS — Bearer token only (no cookie).
-    # Used for machine-to-machine callers (e.g. Alexa Lambda) that authenticate
-    # with a Keycloak access token instead of the nexus_jwt cookie.
-    jwt-auth-keycloak:
-      plugin:
-        jwt:
-          Keys:
-            - "http://keycloak:8080/realms/nexus/protocol/openid-connect/certs"
-          JwtHeaders:
-            X-User-Id: "sub"
-            X-User-Email: "email"
-
     # Strips X-Forwarded-For before forwarding to Home Assistant.
     # HA sees 127.0.0.1 (Tailscale addon loopback) as client IP, which matches
-    # the trusted_networks rule — Traefik JWT is the real auth gate.
+    # the trusted_networks rule — the oauth2-auth forward auth is the real gate.
     ha-strip-forwarded:
       headers:
         customRequestHeaders:
           X-Forwarded-For: ""
+
+    # On a 401/403 from oauth2-auth, redirect the browser to the OAuth2 Proxy
+    # sign-in page, which bounces through Keycloak and returns to HA.
+    # This errors middleware only fires on auth failure — zero overhead on the happy path.
+    ha-login-redirect:
+      errors:
+        status:
+          - "401"
+          - "403"
+        service: oauth2-proxy
+        query: "/oauth2/sign_in?rd=https%3A%2F%2F{{ $haDomain }}%2F"
 
     # HSTS — instructs browsers to always use HTTPS for this domain.
     # Applied to all authenticated API routes.

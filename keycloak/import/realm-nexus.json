@@ -11,19 +11,21 @@
   "failureFactor": 5,
   "clients": [
     {
-      "clientId": "frontend_test",
-      "name": "Nexus Frontend",
+      "clientId": "oauth2-proxy",
+      "name": "OAuth2 Proxy (forward auth gateway)",
       "enabled": true,
-      "publicClient": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "oauth2-proxy-secret",
+      "publicClient": false,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://nexus.localhost/auth/callback",
-        "https://nexus.localhost/auth/callback"
+        "http://login.nexus.localhost/oauth2/callback",
+        "https://login.nexus.localhost/oauth2/callback"
       ],
       "webOrigins": [
-        "http://nexus.localhost",
-        "https://nexus.localhost"
+        "http://login.nexus.localhost",
+        "https://login.nexus.localhost"
       ],
       "protocol": "openid-connect",
       "attributes": {
@@ -32,19 +34,42 @@
       },
       "protocolMappers": [
         {
-          "name": "realm-roles",
+          "name": "audience",
           "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "protocolMapper": "oidc-audience-mapper",
           "consentRequired": false,
           "config": {
-            "multivalued": "true",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "claim.name": "roles",
-            "jsonType.label": "String"
+            "included.client.audience": "oauth2-proxy",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
           }
         }
       ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ]
+    },
+    {
+      "clientId": "home-assistant",
+      "name": "Home Assistant",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "home-assistant-secret",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://ha.nexus.localhost/auth/oidc/callback",
+        "https://ha.nexus.localhost/auth/oidc/callback"
+      ],
+      "webOrigins": [
+        "http://ha.nexus.localhost",
+        "https://ha.nexus.localhost"
+      ],
+      "protocol": "openid-connect",
       "defaultClientScopes": [
         "openid",
         "profile",

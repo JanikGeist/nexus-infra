@@ -1,6 +1,0 @@
-displayName: JWT Plugin
-type: middleware
-import: github.com/traefik-plugins/traefik-jwt-plugin
-summary: JWT token validation middleware
-testData:
-  Enabled: true

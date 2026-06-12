@@ -6,50 +6,25 @@
 {{ $certResolver := env "NEXUS_CERT_RESOLVER" }}
 {{ $haDomain := or (env "NEXUS_HA_DOMAIN") (printf "ha.%s" $domain) }}
 {{ $haUpstream := or (env "NEXUS_HA_UPSTREAM") "http://tailscale-pending:8123" }}
+{{ $loginDomain := or (env "NEXUS_LOGIN_DOMAIN") (printf "login.%s" $domain) }}
 
 http:
   routers:
-    # Auth service — public endpoints (no JWT validation needed)
-    auth-public:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/auth/`)"
+    # OAuth2 Proxy — the single auth entry point for all subdomains.
+    # Serves /oauth2/sign_in, /oauth2/callback, /oauth2/sign_out, /oauth2/auth.
+    # No auth middleware: this IS the auth service.
+    login:
+      rule: "Host(`{{ $loginDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, auth-rate-limit]
-      priority: 150
-      service: auth{{ if $certResolver }}
+      middlewares: [strip-user-headers, auth-rate-limit, hsts]
+      priority: 100
+      service: oauth2-proxy{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Auth JWKS — public, needed by Traefik JWT plugin
-    auth-jwks:
-      rule: "Host(`{{ $domain }}`) && Path(`/auth/jwks`)"
-      entryPoints: [web, websecure]
-      priority: 200
-      service: auth{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
+    # Domain services — session validated via oauth2-auth, identity headers injected
 
-    # Forward-auth fallback — for Bearer token validation (external clients)
-    auth-forward-auth:
-      rule: "Host(`{{ $domain }}`) && Path(`/forward-auth`)"
-      entryPoints: [web, websecure]
-      priority: 200
-      service: auth{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Auth admin API — JWT validated, admin-only operations (role hierarchy)
-    api-auth:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/auth`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
-      priority: 140
-      service: auth{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Domain services — JWT validated, headers injected
-
-    # User service — public health check (no JWT)
+    # User service — public health check (no auth)
     user-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/user/health`)"
       entryPoints: [web, websecure]
@@ -62,7 +37,7 @@ http:
     api-user-service:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/user`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
       priority: 130
       service: user{{ if $certResolver }}
       tls:
@@ -71,13 +46,13 @@ http:
     api-whoami:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/whoami`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
       priority: 120
       service: whoami{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Files service — public health check (no JWT)
+    # Files service — public health check (no auth)
     files-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/files/health`)"
       entryPoints: [web, websecure]
@@ -87,17 +62,17 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Files service — JWT validated
+    # Files service — session validated via oauth2-auth
     api-files:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
       priority: 135
       service: files{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Sharing service — health check (no JWT)
+    # Sharing service — health check (no auth)
     sharing-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/sharing/health`)"
       entryPoints: [web, websecure]
@@ -117,17 +92,17 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Sharing service — JWT validated API
+    # Sharing service — session-validated API
     api-sharing:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/sharing`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
       priority: 131
       service: sharing{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Files public access — no Traefik JWT; X-Share-Access-Token validated locally
+    # Files public access — no Traefik auth; X-Share-Access-Token validated locally
     files-public-access:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/public/`)"
       entryPoints: [web, websecure]
@@ -137,17 +112,17 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Files user-share access — Traefik JWT required; X-User-Id injected and trusted
+    # Files user-share access — oauth2-auth required; X-Auth-Request-User injected and trusted
     files-user-shared:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/user/`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
       priority: 138
       service: files{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Notifications service — public health check (no JWT)
+    # Notifications service — public health check (no auth)
     notifications-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/health`)"
       entryPoints: [web, websecure]
@@ -157,7 +132,7 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Notifications service — VAPID public key (no JWT — needed before auth to register SW)
+    # Notifications service — VAPID public key (public — needed before auth to register SW)
     notifications-vapid:
       rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/vapid-public-key`)"
       entryPoints: [web, websecure]
@@ -167,18 +142,18 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Notifications service — JWT validated
+    # Notifications service — session validated via oauth2-auth
     api-notifications:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/notifications`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
       priority: 128
       service: notifications{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
     # Home Assistant Alexa Smart Home endpoint — HA validates the LLAT Bearer token itself.
-    # No Traefik JWT needed; haaska sends a fixed HA Long-Lived Access Token from its config.
+    # No Traefik auth needed; haaska sends a fixed HA Long-Lived Access Token from its config.
     ha-alexa:
       rule: "Host(`{{ $haDomain }}`) && Path(`/api/alexa/smart_home`)"
       entryPoints: [web, websecure]
@@ -188,11 +163,12 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Home Assistant — JWT protected, proxied through Tailscale to home machine
+    # Home Assistant — session validated via oauth2-auth forward auth.
+    # ha-login-redirect catches 401s and redirects the browser to the sign-in page.
     ha:
       rule: "Host(`{{ $haDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, hsts, ha-strip-forwarded]
+      middlewares: [strip-user-headers, ha-login-redirect, oauth2-auth, hsts, ha-strip-forwarded]
       priority: 50
       service: ha{{ if $certResolver }}
       tls:
@@ -208,7 +184,7 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Devices service — public health check (no JWT)
+    # Devices service — public health check (no auth)
     devices-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/devices/health`)"
       entryPoints: [web, websecure]
@@ -218,7 +194,7 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Devices service — public endpoints: claim (pairing) + firmware download (no JWT)
+    # Devices service — public endpoints: claim (pairing) + firmware download (no auth)
     devices-public:
       rule: "Host(`{{ $domain }}`) && (Path(`/api/devices/claim`) || PathPrefix(`/api/devices/firmware`))"
       entryPoints: [web, websecure]
@@ -228,7 +204,7 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Devices telemetry — device-facing, no JWT (device authenticates via X-Device-Secret)
+    # Devices telemetry — device-facing, no session (device authenticates via X-Device-Secret)
     devices-telemetry:
       rule: "Host(`{{ $domain }}`) && Path(`/api/devices/telemetry`) && Method(`POST`)"
       entryPoints: [web, websecure]
@@ -238,7 +214,7 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Plants service — public health check (no JWT)
+    # Plants service — public health check (no auth)
     plants-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/plants/health`)"
       entryPoints: [web, websecure]
@@ -248,17 +224,17 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Plants service — JWT validated
+    # Plants service — session validated via oauth2-auth
     api-plants:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/plants`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
       priority: 122
       service: plants{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Frontend — catch-all at root, no JWT validation (public pages + SPA)
+    # Frontend — catch-all at root, no auth (public pages + SPA)
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
       entryPoints: [web, websecure]
@@ -267,7 +243,9 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Keycloak (browser-facing for PKCE login)
+    # Keycloak — the OIDC identity provider. Browser-facing for login UI;
+    # also the canonical issuer for OIDC clients (oauth2-proxy, Home Assistant, …).
+    # Production: set NEXUS_KEYCLOAK_DOMAIN=auth.<your-domain>.
     keycloak-public:
       rule: "Host(`{{ $kcDomain }}`)"
       entryPoints: [web, websecure]
@@ -277,10 +255,10 @@ http:
 
 
   services:
-    auth:
+    oauth2-proxy:
       loadBalancer:
         servers:
-          - url: "http://nexus-auth-web:80"
+          - url: "http://oauth2-proxy:4180"
     keycloak:
       loadBalancer:
         servers:

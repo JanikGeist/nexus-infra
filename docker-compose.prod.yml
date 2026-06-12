@@ -2,9 +2,12 @@
 # Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 # Required .env variables (in addition to base .env):
-#   NEXUS_DOMAIN            e.g. yourdomain.com
-#   NEXUS_KEYCLOAK_DOMAIN   e.g. keycloak.yourdomain.com
-#   ACME_EMAIL              e.g. admin@yourdomain.com
+#   NEXUS_DOMAIN              e.g. yourdomain.com
+#   NEXUS_KEYCLOAK_DOMAIN     e.g. auth.yourdomain.com (the public OIDC issuer host)
+#   NEXUS_LOGIN_DOMAIN        e.g. login.yourdomain.com (OAuth2 Proxy sign-in)
+#   ACME_EMAIL                e.g. admin@yourdomain.com
+#   OAUTH2_PROXY_*            see .env.example — client secret, cookie secret,
+#                             issuer/redirect URLs, cookie + whitelist domains
 #
 # First-deploy sequence:
 #   1. Run with --import-realm once to seed the realm:
@@ -15,8 +18,10 @@
 #        docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #   3. Log in to Keycloak admin UI and:
 #        - Change admin password
-#        - Update frontend_test client redirect URIs to your real domain
-#        - Rotate nexus-user-admin client secret
+#        - Update oauth2-proxy client redirect URIs to https://<NEXUS_LOGIN_DOMAIN>/oauth2/callback
+#        - Update home-assistant client redirect URIs to your HA domain
+#        - Rotate the oauth2-proxy, home-assistant, and nexus-user-admin client secrets
+#          (and mirror the oauth2-proxy secret into OAUTH2_PROXY_CLIENT_SECRET in .env)
 
 services:
   traefik:
@@ -24,12 +29,12 @@ services:
       # Override: mount production traefik config (ACME + HTTPS redirect + no dashboard)
       - ./traefik/traefik.prod.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
-      - ./traefik/plugins-local:/plugins-local:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./letsencrypt:/letsencrypt
     environment:
       NEXUS_DOMAIN: ${NEXUS_DOMAIN}
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN}
+      NEXUS_LOGIN_DOMAIN: ${NEXUS_LOGIN_DOMAIN}
       NEXUS_CERT_RESOLVER: letsencrypt
       # Traefik reads ACME email via its own env var naming convention
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${ACME_EMAIL}
