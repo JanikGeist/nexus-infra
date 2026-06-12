@@ -41,6 +41,18 @@ http:
       replacePath:
         path: "/api/"
 
+    # JWT validation via Keycloak JWKS — Bearer token only (no cookie).
+    # Used for machine-to-machine callers (e.g. Alexa Lambda) that authenticate
+    # with a Keycloak access token instead of the nexus_jwt cookie.
+    jwt-auth-keycloak:
+      plugin:
+        jwt:
+          Keys:
+            - "http://keycloak:8080/realms/nexus/protocol/openid-connect/certs"
+          JwtHeaders:
+            X-User-Id: "sub"
+            X-User-Email: "email"
+
     # Strips X-Forwarded-For before forwarding to Home Assistant.
     # HA sees 127.0.0.1 (Tailscale addon loopback) as client IP, which matches
     # the trusted_networks rule — Traefik JWT is the real auth gate.
