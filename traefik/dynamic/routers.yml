@@ -177,13 +177,11 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Home Assistant Alexa Smart Home endpoint — authenticated via Keycloak Bearer token.
-    # Alexa Lambda sends the Keycloak access token (from account linking) as Authorization: Bearer.
-    # Traefik validates it here; HA accepts because the VPS Tailscale IP is in trusted_networks.
+    # Home Assistant Alexa Smart Home endpoint — HA validates the LLAT Bearer token itself.
+    # No Traefik JWT needed; haaska sends a fixed HA Long-Lived Access Token from its config.
     ha-alexa:
       rule: "Host(`{{ $haDomain }}`) && Path(`/api/alexa/smart_home`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, jwt-auth-keycloak, hsts, ha-strip-forwarded]
       middlewares: [strip-user-headers, hsts, ha-strip-forwarded]
       priority: 65
       service: ha{{ if $certResolver }}
