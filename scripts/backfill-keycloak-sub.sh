@@ -25,8 +25,16 @@ if [[ ! -f .env ]]; then
   echo "ERROR: nexus-infra/.env not found (need MYSQL_ROOT_PASSWORD)" >&2
   exit 1
 fi
-# shellcheck disable=SC1091
-source .env
+# Don't source .env — generated secrets may contain characters that are shell
+# syntax (compose parses the file literally, a shell does not). Extract only
+# the one variable this script needs, tolerating optional surrounding quotes.
+MYSQL_ROOT_PASSWORD=$(grep -m1 '^MYSQL_ROOT_PASSWORD=' .env | cut -d= -f2-)
+MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD#[\"\']}
+MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD%[\"\']}
+if [[ -z "$MYSQL_ROOT_PASSWORD" ]]; then
+  echo "ERROR: MYSQL_ROOT_PASSWORD not set in nexus-infra/.env" >&2
+  exit 1
+fi
 
 MODE="${1:-dry-run}"
 if [[ "$MODE" != "dry-run" && "$MODE" != "--apply" ]]; then
