@@ -47,8 +47,10 @@ http:
         path: "/api/"
 
     # Strips X-Forwarded-For before forwarding to Home Assistant.
-    # HA sees 127.0.0.1 (Tailscale addon loopback) as client IP, which matches
-    # the trusted_networks rule — the oauth2-auth forward auth is the real gate.
+    # Only used on the Alexa LLAT endpoint. Do NOT add this to the main ha
+    # router: without X-Forwarded-For, HA's proxy middleware short-circuits and
+    # ignores X-Forwarded-Proto too, so OIDC (hass-oidc-auth) builds an http://
+    # redirect_uri that Keycloak rejects.
     ha-strip-forwarded:
       headers:
         customRequestHeaders:

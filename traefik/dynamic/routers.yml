@@ -165,10 +165,13 @@ http:
 
     # Home Assistant — session validated via oauth2-auth forward auth.
     # ha-login-redirect catches 401s and redirects the browser to the sign-in page.
+    # X-Forwarded-* headers pass through: HA needs X-Forwarded-Proto (and an
+    # X-Forwarded-For from a trusted proxy, 127.0.0.1) to build https URLs for
+    # the OIDC redirect_uri. Requires trusted_proxies: 127.0.0.1 in HA config.
     ha:
       rule: "Host(`{{ $haDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, ha-login-redirect, oauth2-auth, hsts, ha-strip-forwarded]
+      middlewares: [strip-user-headers, ha-login-redirect, oauth2-auth, hsts]
       priority: 50
       service: ha{{ if $certResolver }}
       tls:
