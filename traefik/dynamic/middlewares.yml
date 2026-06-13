@@ -58,7 +58,9 @@ http:
 
     # On a 401/403 from oauth2-auth, redirect the browser to the frontend login
     # page (https://<domain>/login) — the single branded login entry point for
-    # the whole platform, consistent with how the main domain behaves.
+    # the whole platform, consistent with how the main domain behaves. We pass
+    # the HA root back as login's own ?rd= so the user returns to Home Assistant
+    # after signing in (login.vue honours a same-site rd param).
     # This errors middleware only fires on auth failure — zero overhead on the happy path.
     #
     # We reuse oauth2-proxy's /oauth2/sign_out?rd= as a redirect primitive: it is
@@ -67,6 +69,10 @@ http:
     # Traefik's errors middleware can only forward a backend's Location header,
     # not synthesize one). When this fires there is no valid session — at most a
     # stale cookie — so the incidental cookie clear is a harmless no-op.
+    #
+    # The rd value is doubly URL-encoded: once for login's own ?rd= (the inner
+    # HA URL) and once more for sign_out's ?rd= (the whole login URL). Decoded:
+    #   /oauth2/sign_out?rd=https://<domain>/login?rd=https://<haDomain>/
     #
     # statusRewrites turns the error status into a 302 so the browser actually
     # follows the Location header — without it the response keeps the original
@@ -78,7 +84,7 @@ http:
           - "401"
           - "403"
         service: oauth2-proxy
-        query: "/oauth2/sign_out?rd=https%3A%2F%2F{{ $domain }}%2Flogin"
+        query: "/oauth2/sign_out?rd=https%3A%2F%2F{{ $domain }}%2Flogin%3Frd%3Dhttps%253A%252F%252F{{ $haDomain }}%252F"
         statusRewrites:
           "401": 302
           "403": 302
