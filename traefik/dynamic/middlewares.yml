@@ -56,9 +56,18 @@ http:
         customRequestHeaders:
           X-Forwarded-For: ""
 
-    # On a 401/403 from oauth2-auth, redirect the browser to the OAuth2 Proxy
-    # sign-in page, which bounces through Keycloak and returns to HA.
+    # On a 401/403 from oauth2-auth, redirect the browser to the frontend login
+    # page (https://<domain>/login) — the single branded login entry point for
+    # the whole platform, consistent with how the main domain behaves.
     # This errors middleware only fires on auth failure — zero overhead on the happy path.
+    #
+    # We reuse oauth2-proxy's /oauth2/sign_out?rd= as a redirect primitive: it is
+    # the one oauth2-proxy endpoint that emits a plain 302 to an arbitrary
+    # whitelisted URL (sign_in would force the Keycloak login form instead, and
+    # Traefik's errors middleware can only forward a backend's Location header,
+    # not synthesize one). When this fires there is no valid session — at most a
+    # stale cookie — so the incidental cookie clear is a harmless no-op.
+    #
     # statusRewrites turns the error status into a 302 so the browser actually
     # follows the Location header — without it the response keeps the original
     # 401 and the browser shows a bare "Found" page instead of redirecting.
@@ -69,7 +78,7 @@ http:
           - "401"
           - "403"
         service: oauth2-proxy
-        query: "/oauth2/sign_in?rd=https%3A%2F%2F{{ $haDomain }}%2F"
+        query: "/oauth2/sign_out?rd=https%3A%2F%2F{{ $domain }}%2Flogin"
         statusRewrites:
           "401": 302
           "403": 302
