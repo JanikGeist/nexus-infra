@@ -145,6 +145,9 @@ services:
       KC_DB_PASSWORD: ${KEYCLOAK_PW}
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro
+      # Custom "nexus" login theme (matches nexus-frontend). start-dev disables
+      # theme caching, so edits to the CSS are picked up on browser refresh.
+      - ./keycloak/themes:/opt/keycloak/themes:ro
     depends_on:
       mysql:
         condition: service_healthy

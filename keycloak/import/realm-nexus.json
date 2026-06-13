@@ -1,6 +1,9 @@
 {
   "realm": "nexus",
   "enabled": true,
+  "displayName": "Nexus of Constructs",
+  "displayNameHtml": "<span>Nexus of Constructs</span>",
+  "loginTheme": "nexus",
   "bruteForceProtected": true,
   "permanentLockout": false,
   "maxFailureWaitSeconds": 900,

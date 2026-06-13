@@ -55,6 +55,9 @@ services:
     volumes:
       # Mount only the production realm — excludes realm-nexus-dev-users.json
       - ./keycloak/import/realm-nexus.json:/opt/keycloak/data/import/realm-nexus.json:ro
+      # Custom "nexus" login theme (matches nexus-frontend). Production `start`
+      # caches themes, so a container restart is required to pick up CSS changes.
+      - ./keycloak/themes:/opt/keycloak/themes:ro
 
   tailscale:
     image: tailscale/tailscale:latest
