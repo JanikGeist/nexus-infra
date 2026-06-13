@@ -1,0 +1,355 @@
+/*
+ * Nexus login theme overrides.
+ *
+ * Loaded after the stock keycloak login.css (see theme.properties) so these
+ * rules win on specificity ties. The palette mirrors nexus-frontend, which runs
+ * Nuxt UI v3 defaults: `primary` = green, `neutral` = gray (slate), system font,
+ * white cards with a subtle ring + shadow on a gray-50 page (gray-950 in dark).
+ *
+ * Tailwind tokens used as reference:
+ *   gray-50  #f9fafb   gray-200 #e5e7eb   gray-300 #d1d5db   gray-500 #6b7280
+ *   gray-700 #374151   gray-800 #1f2937   gray-900 #111827   gray-950 #030712
+ *   green-500 #22c55e  green-600 #16a34a  green-700 #15803d
+ */
+
+:root {
+  --nexus-bg: #f9fafb;          /* gray-50  */
+  --nexus-card: #ffffff;
+  --nexus-ring: #e5e7eb;        /* gray-200 */
+  --nexus-text: #111827;        /* gray-900 */
+  --nexus-muted: #6b7280;       /* gray-500 */
+  --nexus-input-border: #d1d5db;/* gray-300 */
+  --nexus-primary: #22c55e;     /* green-500 — Nuxt UI default solid button bg  */
+  --nexus-primary-hover: #16a34a; /* green-600 */
+  --nexus-primary-ring: rgba(34, 197, 94, 0.35);
+  --nexus-link: #16a34a;        /* green-600 */
+  --nexus-radius: 0.5rem;       /* rounded-lg, matches UCard */
+  --nexus-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  /* Decorative page background: a faint static dot grid, with a roaming green
+   * "spotlight" of glowing dots layered on top (see body::before). */
+  --nexus-dot: rgba(17, 24, 39, 0.05);      /* neutral resting dots */
+  --nexus-dot-glow: rgba(34, 197, 94, 0.32); /* green-500, the dots that light up — kept subtle */
+}
+
+/* ---- Page background -------------------------------------------------- */
+/* The stock theme paints a full-bleed background image on .login-pf body; we
+ * replace it with a faint static dot grid on the gray-50/gray-950 base. A
+ * roaming green spotlight (body::before, below) lights dots up as it drifts.
+ * !important because the base rule uses the same selector. */
+.login-pf body,
+body.login-pf {
+  background-color: var(--nexus-bg) !important;
+  background-image:
+    radial-gradient(circle at 1px 1px, var(--nexus-dot) 1px, transparent 0) !important;
+  background-size: 22px 22px !important;
+  background-repeat: repeat !important;
+  background-attachment: fixed !important;
+  font-family: var(--nexus-font);
+  color: var(--nexus-text);
+}
+
+/* Roaming green glow: a fixed overlay of green dots (same 22px geometry as the
+ * grid) revealed only through a soft circular mask. Animating the mask-position
+ * through pseudo-random waypoints makes a patch of dots light up green and
+ * traverse the background. pointer-events:none + low z-index keep it behind and
+ * non-interactive; the drop-shadow gives each lit dot a real glow. */
+.login-pf body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle at 1px 1px, var(--nexus-dot-glow) 1.6px, transparent 0);
+  background-size: 22px 22px;
+  /* Large, soft spotlight with a long transparent falloff so the lit area is
+   * broad but gentle. mask-position is var-driven (set by js/roam.js); the
+   * keyframe animation below is the no-JS fallback. */
+  -webkit-mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.45) 42%, transparent 75%) no-repeat;
+  mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.45) 42%, transparent 75%) no-repeat;
+  -webkit-mask-size: 640px 640px;
+  mask-size: 640px 640px;
+  -webkit-mask-position: var(--nexus-roam-x, 50%) var(--nexus-roam-y, 40%);
+  mask-position: var(--nexus-roam-x, 50%) var(--nexus-roam-y, 40%);
+  filter: drop-shadow(0 0 3px var(--nexus-dot-glow));
+  animation: nexus-roam 36s ease-in-out infinite;
+  will-change: -webkit-mask-position, mask-position;
+}
+
+/* When js/roam.js is active it drives mask-position via the CSS variables, so
+ * turn off the deterministic keyframe fallback. NB: `login-pf` sits on <html>
+ * itself, so this must be `html.nexus-js body` — a descendant combinator to a
+ * separate `.login-pf` would never match. */
+html.nexus-js body::before {
+  animation: none;
+}
+
+/* Pseudo-random drift across the viewport; first and last frame match so the
+ * loop is seamless. */
+@keyframes nexus-roam {
+  0%   { -webkit-mask-position: 6% 20%;  mask-position: 6% 20%; }
+  15%  { -webkit-mask-position: 74% 8%;  mask-position: 74% 8%; }
+  31%  { -webkit-mask-position: 92% 58%; mask-position: 92% 58%; }
+  47%  { -webkit-mask-position: 44% 90%; mask-position: 44% 90%; }
+  63%  { -webkit-mask-position: 12% 64%; mask-position: 12% 64%; }
+  79%  { -webkit-mask-position: 62% 34%; mask-position: 62% 34%; }
+  100% { -webkit-mask-position: 6% 20%;  mask-position: 6% 20%; }
+}
+
+/* Respect reduced-motion: park the glow in the centre, no animation. */
+@media (prefers-reduced-motion: reduce) {
+  .login-pf body::before {
+    animation: none;
+    -webkit-mask-position: 50% 40%;
+    mask-position: 50% 40%;
+  }
+}
+
+/* Keep the login card above the roaming overlay. */
+.login-pf-page {
+  position: relative;
+  z-index: 1;
+  padding-top: 0;
+}
+
+/* ---- Brand wordmark (realm display name) ------------------------------ */
+/* Renders the realm displayName ("Nexus") as the frontend's bold wordmark.  */
+#kc-header-wrapper {
+  font-family: var(--nexus-font);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--nexus-text);
+  text-transform: none;
+  padding: 1.75rem 0 0.75rem;
+  white-space: normal;
+}
+
+/* The default theme sets a logo background image on the header div — drop it. */
+.login-pf-page .login-pf-page-header,
+#kc-logo-wrapper,
+#kc-logo {
+  background-image: none !important;
+}
+
+/* ---- Card ------------------------------------------------------------- */
+.card-pf {
+  background: var(--nexus-card);
+  border: 1px solid var(--nexus-ring);
+  border-radius: var(--nexus-radius);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* shadow-sm */
+  padding: 2rem 2rem 1.75rem;
+  margin: 0 auto;
+  max-width: 24rem;             /* max-w-sm, matches the frontend login card */
+}
+
+.login-pf-page .card-pf {
+  margin-top: 1.5rem;
+}
+
+/* Card title ("Sign in to your account") */
+#kc-page-title {
+  font-family: var(--nexus-font);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--nexus-muted);
+  text-align: center;
+  margin: 0 0 1.25rem;
+}
+
+/* ---- Form fields ------------------------------------------------------ */
+.pf-c-form__label,
+.pf-c-form__label-text,
+label {
+  font-family: var(--nexus-font);
+  color: var(--nexus-text);
+  font-weight: 500;
+  font-size: 0.8125rem;
+}
+
+.pf-c-form-control,
+input[type="text"],
+input[type="password"],
+input[type="email"],
+select.pf-c-form-control {
+  font-family: var(--nexus-font);
+  border: 1px solid var(--nexus-input-border);
+  border-radius: 0.375rem;      /* rounded-md */
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--nexus-text);
+  background: #ffffff;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pf-c-form-control:focus,
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="email"]:focus {
+  outline: none;
+  border-color: var(--nexus-primary);
+  box-shadow: 0 0 0 3px var(--nexus-primary-ring);
+}
+
+/* ---- Password field (PatternFly input-group) -------------------------- */
+/* The password row is an input-group: the <input> plus an attached show/hide
+ * eye <button.pf-c-button.pf-m-control>. Styling the input alone gives it
+ * rounded corners + a border that collide with the button (double seam, ring
+ * bleed). Instead make the GROUP the bordered/rounded control and let the input
+ * and button sit flush inside it, so it reads as one field like the username. */
+.pf-c-input-group {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--nexus-input-border);
+  border-radius: 0.375rem;        /* rounded-md, like the username field */
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pf-c-input-group:focus-within {
+  border-color: var(--nexus-primary);
+  box-shadow: 0 0 0 3px var(--nexus-primary-ring);
+}
+
+/* Inner input: drop its own border/radius/ring — the group provides them now. */
+.pf-c-input-group .pf-c-form-control,
+.pf-c-input-group .pf-c-form-control:focus {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Show/hide toggle: flat, flush, gray eye icon with a subtle hover.
+ * PatternFly v4 draws button borders with a `::after` pseudo-element (not the
+ * `border` property), which is the white box/outline that lingered — kill it. */
+.pf-c-input-group .pf-c-button.pf-m-control {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nexus-muted);
+  box-shadow: none;
+  padding: 0 0.5rem;
+  margin: 0.25rem 0.25rem 0.25rem 0;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  border-radius: 0.375rem;         /* rounded hover target, inset from the field */
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pf-c-input-group .pf-c-button.pf-m-control::after,
+.pf-c-input-group .pf-c-button.pf-m-control::before {
+  display: none !important;        /* remove PatternFly's pseudo-element border */
+}
+
+.pf-c-input-group .pf-c-button.pf-m-control:hover,
+.pf-c-input-group .pf-c-button.pf-m-control:focus,
+.pf-c-input-group .pf-c-button.pf-m-control:focus-visible {
+  background: #f3f4f6;             /* gray-100 */
+  color: var(--nexus-primary-hover);
+  outline: none;
+  box-shadow: none;
+}
+
+/* The icon itself (Font Awesome eye glyph) — inherit the button colour. */
+.pf-c-input-group .pf-c-button.pf-m-control i,
+.pf-c-input-group .pf-c-button.pf-m-control .fa,
+.pf-c-input-group .pf-c-button.pf-m-control svg {
+  color: inherit;
+}
+
+/* ---- Primary button --------------------------------------------------- */
+.pf-c-button.pf-m-primary,
+input[type="submit"].pf-c-button.pf-m-primary,
+.btn-primary,
+input.btn.btn-primary {
+  background: var(--nexus-primary);
+  border: none;
+  border-radius: 0.375rem;      /* rounded-md */
+  color: #ffffff;
+  font-family: var(--nexus-font);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  padding: 0.625rem 1rem;       /* size lg */
+  box-shadow: none;
+  transition: background-color 0.15s ease;
+}
+
+.pf-c-button.pf-m-primary:hover,
+.pf-c-button.pf-m-primary:focus,
+input[type="submit"].pf-c-button.pf-m-primary:hover,
+.btn-primary:hover,
+.btn-primary:focus {
+  background: var(--nexus-primary-hover);
+  color: #ffffff;
+}
+
+/* full-width submit, like the frontend's `block` button */
+#kc-form-buttons,
+#kc-form-buttons .pf-c-button {
+  width: 100%;
+}
+
+/* ---- Links ------------------------------------------------------------ */
+a,
+#kc-registration a,
+#kc-info-wrapper a,
+.login-pf-page a {
+  color: var(--nexus-link);
+}
+
+a:hover {
+  color: var(--nexus-primary-hover);
+  text-decoration: underline;
+}
+
+/* ---- Alerts ----------------------------------------------------------- */
+.pf-c-alert.pf-m-danger,
+.alert-error {
+  border-radius: 0.375rem;
+}
+
+/* ---- Dark mode (mirrors the frontend's gray-950 dark variant) --------- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --nexus-bg: #030712;        /* gray-950 */
+    --nexus-card: #111827;      /* gray-900 */
+    --nexus-ring: #1f2937;      /* gray-800 */
+    --nexus-text: #f9fafb;      /* gray-50  */
+    --nexus-muted: #9ca3af;     /* gray-400 */
+    --nexus-input-border: #374151; /* gray-700 */
+    /* Lighter resting dots + a brighter green glow so it reads on near-black. */
+    --nexus-dot: rgba(255, 255, 255, 0.045);
+    --nexus-dot-glow: rgba(52, 211, 153, 0.4); /* lighter green, still subtle on near-black */
+  }
+
+  .pf-c-form-control,
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  select.pf-c-form-control {
+    background: #0b1220;
+    color: var(--nexus-text);
+  }
+
+  /* Password input-group: match the dark input fill; inner input stays
+   * transparent so the group's background shows through as one field. */
+  .pf-c-input-group {
+    background: #0b1220;
+  }
+
+  .pf-c-input-group .pf-c-form-control {
+    background: transparent;
+  }
+
+  .pf-c-input-group .pf-c-button.pf-m-control:hover,
+  .pf-c-input-group .pf-c-button.pf-m-control:focus {
+    background: #1f2937;          /* gray-800 */
+    color: var(--nexus-primary);
+  }
+}
