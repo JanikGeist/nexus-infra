@@ -59,6 +59,10 @@ http:
     # On a 401/403 from oauth2-auth, redirect the browser to the OAuth2 Proxy
     # sign-in page, which bounces through Keycloak and returns to HA.
     # This errors middleware only fires on auth failure — zero overhead on the happy path.
+    # statusRewrites turns the error status into a 302 so the browser actually
+    # follows the Location header — without it the response keeps the original
+    # 401 and the browser shows a bare "Found" page instead of redirecting.
+    # (Traefik errors statusRewrites, available since v3.4.)
     ha-login-redirect:
       errors:
         status:
@@ -66,6 +70,9 @@ http:
           - "403"
         service: oauth2-proxy
         query: "/oauth2/sign_in?rd=https%3A%2F%2F{{ $haDomain }}%2F"
+        statusRewrites:
+          "401": 302
+          "403": 302
 
     # HSTS — instructs browsers to always use HTTPS for this domain.
     # Applied to all authenticated API routes.
