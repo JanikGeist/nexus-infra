@@ -211,6 +211,19 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Devices service — OpenAPI spec for the API docs portal. Devices has no general
+    # PathPrefix(/api/devices) router (its paths are split into public/device-secret/user
+    # routers), so the spec needs its own route. Gated by oauth2-auth like the other
+    # services' specs (200 only for an authenticated browser session).
+    devices-openapi:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/openapi.json`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      priority: 127
+      service: devices{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Devices service — public endpoints: claim (pairing) + firmware download (no auth)
     devices-public:
       rule: "Host(`{{ $domain }}`) && (Path(`/api/devices/claim`) || PathPrefix(`/api/devices/firmware`))"
