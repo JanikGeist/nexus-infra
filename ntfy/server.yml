@@ -23,3 +23,10 @@ auth-default-access: "deny-all"
 # Behind Traefik: trust X-Forwarded-For so rate limiting keys off the real
 # client IP rather than the proxy's.
 behind-proxy: true
+
+# iOS push wakeup. iOS won't hold a background connection, so banners require
+# APNs. A self-hosted server forwards a minimal poll-request (topic + message id,
+# no body) to ntfy.sh, which fires the APNs push; the phone then fetches the real
+# message from this server. Required for iPhone banners; a no-op for Android.
+# Privacy: ntfy.sh sees topic names + message ids, never message content.
+upstream-base-url: "https://ntfy.sh"
