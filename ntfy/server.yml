@@ -30,3 +30,5 @@ behind-proxy: true
 # message from this server. Required for iPhone banners; a no-op for Android.
 # Privacy: ntfy.sh sees topic names + message ids, never message content.
 upstream-base-url: "https://ntfy.sh"
+
+web-root: disable
