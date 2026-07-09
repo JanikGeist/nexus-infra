@@ -7,6 +7,7 @@
 {{ $haDomain := or (env "NEXUS_HA_DOMAIN") (printf "ha.%s" $domain) }}
 {{ $haUpstream := or (env "NEXUS_HA_UPSTREAM") "http://tailscale-pending:8123" }}
 {{ $loginDomain := or (env "NEXUS_LOGIN_DOMAIN") (printf "login.%s" $domain) }}
+{{ $ntfyDomain := or (env "NEXUS_NTFY_DOMAIN") (printf "ntfy.%s" $domain) }}
 
 http:
   routers:
@@ -284,6 +285,20 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # ntfy — self-hosted phone push. Deliberately NOT behind oauth2-auth: the
+    # ntfy phone app authenticates with its own access token and cannot carry the
+    # oauth2-proxy session cookie, so forwardAuth would break subscriptions. The
+    # instance is locked down by ntfy itself (auth-default-access: deny-all).
+    # strip-user-headers still runs as defense-in-depth; no login-redirect here.
+    ntfy:
+      rule: "Host(`{{ $ntfyDomain }}`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, hsts]
+      priority: 50
+      service: ntfy{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Frontend — catch-all at root, no auth (public pages + SPA)
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
@@ -356,6 +371,14 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-frontend:3000"
+    ntfy:
+      loadBalancer:
+        servers:
+          - url: "http://ntfy:80"
+        # Flush promptly so the app's long-lived subscription stream (SSE/JSON
+        # fallback) isn't buffered. WebSocket subscriptions upgrade transparently.
+        responseForwarding:
+          flushInterval: "100ms"
 
   serversTransports:
     files-transport:

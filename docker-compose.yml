@@ -14,6 +14,7 @@ services:
       NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
       NEXUS_LOGIN_DOMAIN: ${NEXUS_LOGIN_DOMAIN:-}
+      NEXUS_NTFY_DOMAIN: ${NEXUS_NTFY_DOMAIN:-}
       NEXUS_CERT_RESOLVER: ${NEXUS_CERT_RESOLVER:-}
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
@@ -228,6 +229,39 @@ services:
           memory: 32m
           cpus: "0.1"
 
+  # ntfy — self-hosted phone push. nexus-notifications publishes to per-user
+  # topics here with a service access token; users subscribe from the ntfy app.
+  # Private instance: auth-default-access deny-all (see ntfy/server.yml). Guarded
+  # by ntfy's OWN token auth, NOT the oauth2-proxy gate — the phone app can't
+  # carry the SSO cookie (see traefik/dynamic/routers.yml, ntfy router).
+  ntfy:
+    image: binwiederhier/ntfy:v2.11.0
+    container_name: ntfy
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      # Public base URL — must match the ntfy router host.
+      NTFY_BASE_URL: ${NEXUS_NTFY_BASE_URL:-http://ntfy.nexus.localhost}
+    volumes:
+      - ./ntfy/server.yml:/etc/ntfy/server.yml:ro
+      - ntfy-cache:/var/cache/ntfy
+    networks:
+      - nexus-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:80/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+
 networks:
   nexus-net:
     external: true
@@ -236,3 +270,4 @@ volumes:
   mysql-data:
   minio-data:
   influxdb-data:
+  ntfy-cache:
