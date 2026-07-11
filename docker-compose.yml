@@ -182,11 +182,16 @@ services:
       OAUTH2_PROXY_COOKIE_SECURE: ${OAUTH2_PROXY_COOKIE_SECURE:-false}
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
       OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
-      # Session lifetimes are kept in lockstep with Keycloak (realm-nexus.json):
-      # COOKIE_EXPIRE matches ssoSessionMaxLifespan (8h); COOKIE_REFRESH sits just
+      # Session lifetimes are kept in lockstep with Keycloak (realm-nexus.json).
+      # COOKIE_EXPIRE is the OUTER cap (7d) matching ssoSessionMaxLifespanRememberMe;
+      # oauth2-proxy applies one cookie policy to everyone, so the real per-user
+      # length is governed by refresh-token validity: a normal 8h Keycloak session
+      # dies first and the next refresh fails -> forced re-login, while a
+      # "Remember me" login keeps the 7d Keycloak session alive so refreshes (and
+      # the silent re-auth) succeed for the full week. COOKIE_REFRESH sits just
       # under accessTokenLifespan (5m) so the proxy refreshes the token and
       # re-validates the Keycloak session before it expires.
-      OAUTH2_PROXY_COOKIE_EXPIRE: 8h
+      OAUTH2_PROXY_COOKIE_EXPIRE: 168h
       OAUTH2_PROXY_COOKIE_REFRESH: 4m
       OAUTH2_PROXY_EMAIL_DOMAINS: "*"
       # Keycloak is our own IdP — email verification is not the trust boundary.
