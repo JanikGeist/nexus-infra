@@ -34,6 +34,30 @@ TLS is pre-wired with a `websecure` entrypoint in configs but left disabled unti
   - `nexus-frontend` (public PKCE): redirect URIs `http://frontend.localhost/login-callback`, `http://localhost:3000/login-callback`; web origins `http://frontend.localhost`, `http://localhost:3000`.
   - `nexus-core` (confidential): client secret `nexus-core-secret`, standard flow + direct access enabled.
 
+## Logging (Loki + Alloy + Grafana)
+
+All container logs are collected centrally and viewed in Grafana behind SSO:
+
+- **Alloy** (`alloy/config.alloy`) tails every container's stdout via the Docker socket
+  (read-only) and labels each line with `container` / `compose_service` / `compose_project`.
+- **Loki** (`loki/loki-config.yml`) stores and indexes logs; 30-day retention, internal-only.
+- **Grafana** (`grafana/provisioning/`) displays them — a provisioned "Service Logs" dashboard
+  plus Explore. It sits behind the Traefik `oauth2-auth-admin` gate (**ROLE_ADMIN only** — logs
+  are admin-only; authenticated non-admins get 403) and trusts the injected `X-Auth-Request-Email`
+  header for silent SSO (no separate Grafana login).
+
+Grafana is served **under `/grafana` on the main domain** (`GF_SERVER_SERVE_FROM_SUB_PATH`), so it
+needs **no separate subdomain, DNS record, or cert**. Open `http://nexus.localhost/grafana` (dev) /
+`https://<NEXUS_DOMAIN>/grafana` (prod); set `NEXUS_GRAFANA_ROOT_URL` in `.env` to match. No new
+Keycloak client is required — the shared `_oauth2_proxy` cookie covers the path. Because Grafana is
+now same-origin with nexus-frontend, the frontend embeds the dashboard in a kiosk-mode iframe
+(`GF_SECURITY_ALLOW_EMBEDDING`); the `oauth2-auth-admin` gate still fronts every request.
+
+Quick ingestion check (Loki is not exposed to the host):
+```bash
+docker exec alloy wget -qO- 'http://loki:3100/loki/api/v1/query?query={compose_service="nexus-files"}'
+```
+
 ## Config reference
 - Compose: `docker-compose.yml` (Traefik, MySQL 8, Keycloak 24, whoami, app stubs).
 - Traefik static: `traefik/traefik.yml` (dashboard, entrypoints).

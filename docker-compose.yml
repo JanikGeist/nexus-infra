@@ -234,6 +234,109 @@ services:
           memory: 32m
           cpus: "0.1"
 
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: loki
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    networks:
+      - nexus-net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3100/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+
+  # Grafana Alloy — scrapes every container's stdout via the Docker socket
+  # (read-only) and ships to Loki. Promtail's supported successor.
+  alloy:
+    image: grafana/alloy:v1.7.5
+    container_name: alloy
+    restart: unless-stopped
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
+    networks:
+      - nexus-net
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+
+  # Grafana — log display (Explore + Service Logs dashboard). Sits behind the
+  # Traefik oauth2-auth gate; trusts the injected X-Auth-Request-Email header
+  # for silent SSO (not an OIDC client itself). See traefik dynamic config.
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      # Served under a path on the main domain (no dedicated subdomain / DNS
+      # record). SERVE_FROM_SUB_PATH makes Grafana emit all URLs under /grafana.
+      GF_SERVER_ROOT_URL: ${NEXUS_GRAFANA_ROOT_URL:-http://nexus.localhost/grafana}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # Allow the nexus-frontend admin page to embed the dashboard in an iframe.
+      # Same-origin (frontend and Grafana share the main domain), and the
+      # oauth2-auth gate still fronts every request — an external framer's
+      # request arrives without the SameSite=lax cookie and is rejected with 401,
+      # so nothing renders or leaks. That gate, not X-Frame-Options, is the guard.
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      # SSO via the upstream oauth2-proxy / Traefik forward auth. Grafana trusts
+      # the X-Auth-Request-Email header and auto-provisions the user as Viewer.
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: X-Auth-Request-Email
+      GF_AUTH_PROXY_HEADER_PROPERTY: email
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_HEADERS: "Name:X-Auth-Request-Preferred-Username"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
+      # Break-glass local admin (login form disabled above, but this account can
+      # still be used by toggling GF_AUTH_DISABLE_LOGIN_FORM=false in an emergency).
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - loki
+    networks:
+      - nexus-net
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+
   # ntfy — self-hosted phone push. nexus-notifications publishes to per-user
   # topics here with a service access token; users subscribe from the ntfy app.
   # Private instance: auth-default-access deny-all (see ntfy/server.yml). Guarded
@@ -275,4 +378,7 @@ volumes:
   mysql-data:
   minio-data:
   influxdb-data:
+  loki-data:
+  alloy-data:
+  grafana-data:
   ntfy-cache:

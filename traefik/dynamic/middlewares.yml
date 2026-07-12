@@ -19,6 +19,21 @@ http:
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
 
+    # Admin-only session check. Same as oauth2-auth, but the auth endpoint's
+    # allowed_groups query param makes oauth2-proxy enforce ROLE_ADMIN against the
+    # session's realm-role groups (role:ROLE_X): authenticated non-admins get 403,
+    # logged-out users 401. Used for services that can't do their own RBAC — e.g.
+    # Grafana (logs), which only trusts the injected X-Auth-Request-Email header.
+    oauth2-auth-admin:
+      forwardAuth:
+        address: "http://oauth2-proxy:4180/oauth2/auth?allowed_groups=role:ROLE_ADMIN"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+          - X-Auth-Request-Preferred-Username
+          - X-Auth-Request-Groups
+
     # Strips inbound identity headers to prevent spoofing from external clients.
     strip-user-headers:
       headers:
