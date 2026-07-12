@@ -12,8 +12,11 @@
   "minimumQuickLoginWaitSeconds": 60,
   "maxDeltaTimeSeconds": 43200,
   "failureFactor": 5,
+  "rememberMe": true,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
+  "ssoSessionIdleTimeoutRememberMe": 604800,
+  "ssoSessionMaxLifespanRememberMe": 604800,
   "accessTokenLifespan": 300,
   "clients": [
     {

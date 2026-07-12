@@ -308,6 +308,32 @@ a:hover {
   text-decoration: underline;
 }
 
+/* ---- Remember me ------------------------------------------------------ */
+/* The stock login.ftl renders this inside #kc-form-options once realm.rememberMe
+ * is enabled. Lay the native checkbox inline with its label, drop the field-label
+ * weight, and tint the box the theme green. Colours come from CSS vars so the
+ * dark-mode :root overrides above flow through without a separate dark rule. */
+#kc-form-options .checkbox {
+  margin: 0.25rem 0 0;
+}
+
+#kc-form-options .checkbox label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+  color: var(--nexus-muted);
+  cursor: pointer;
+}
+
+#kc-form-options .checkbox input[type="checkbox"] {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin: 0;
+  accent-color: var(--nexus-primary);
+  cursor: pointer;
+}
+
 /* ---- Alerts ----------------------------------------------------------- */
 .pf-c-alert.pf-m-danger,
 .alert-error {
