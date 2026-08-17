@@ -1,7 +1,7 @@
 # Deploying nexus-vacations
 
 First deploy of a new service, plus a fix to `nexus-user` that affects the whole
-platform. Five repos are involved. Work top to bottom — several steps depend on
+platform. Six repos are involved. Work top to bottom — several steps depend on
 earlier ones.
 
 Budget ~45 minutes, most of it waiting on builds.
@@ -21,31 +21,43 @@ data repair in step 8.
 
 ## 1. Merge the PR chain — order matters
 
-Six PRs, three of them stacked (each targets the branch below it, not `main`,
+Eleven PRs, six of them stacked (each targets the branch below it, not `main`,
 because the work was built before the earlier PR merged).
 
 | # | Repo | PR | Merge into |
 |---|------|----|-----------|
-| 1 | nexus-sharing | #8 `Allow 'trip' as a share resourceType` | `main` |
-| 2 | nexus-sharing | #9 `Internal, resource-scoped share listing` | `main` (retarget after #8) |
-| 3 | nexus-user | `fix/user-lookup-returns-keycloak-sub` | `main` |
-| 4 | nexus-vacations | #1 `Flight time + comments` | `main` |
-| 5 | nexus-vacations | #2 `Notifications + access` | `main` (retarget after #1) |
-| 6 | nexus-vacations | #3 `Rename + delete` | `main` (retarget after #2) |
-| 7 | nexus-infra | #42 `Wire nexus-vacations into the platform` | `main` |
-| 8 | nexus-frontend | `feature/vacations` — open a PR | `main` |
+| 1 | nexus-user | #20 `Return the Keycloak sub from the internal user lookup` | `main` |
+| 2 | nexus-notifications | #7 `Allow nexus-vacations as a delegation caller` | `main` |
+| 3 | nexus-sharing | #8 `Allow 'trip' as a share resourceType` | `main` |
+| 4 | nexus-sharing | #9 `Internal, resource-scoped share listing` | `main` (retarget after #8) |
+| 5 | nexus-vacations | #1 `Flight time + comments` | `main` |
+| 6 | nexus-vacations | #2 `Notifications + access` | `main` (retarget after #1) |
+| 7 | nexus-vacations | #3 `Rename + delete` | `main` (retarget after #2) |
+| 8 | nexus-vacations | #4 `Offline destination info` | `main` (retarget after #3) |
+| 9 | nexus-infra | #42 `Wire nexus-vacations into the platform` | `main` |
+| 10 | nexus-frontend | #40 `Add vacations UI` | `main` |
+| 11 | nexus-frontend | #41 `Country, distance and search link` | `main` (retarget after #40) |
 
 After each stacked PR merges, GitHub retargets the next at `main` automatically.
 **Verify that happened** before merging the next one; if the base still points at
 a deleted branch, retarget it by hand.
+
+Retargeting is also what makes CI run at all: every workflow here triggers on
+`pull_request: branches: [main]`, so a PR aimed at a sibling branch shows no
+checks whatsoever. Treat each retarget as the real gate and wait for it to go
+green before merging.
 
 Why the order is not negotiable:
 
 - `sharing#9` adds validation that only exists once `#8` is in.
 - `vacations#2` calls `GET /internal/shares`, which `sharing#9` introduces.
   Merged first, the access roster and every notification fan-out return 500.
-- `frontend` calls rename/delete from `vacations#3`, and reads `lockedProposal`
-  from the list endpoint added in the same chain.
+- `vacations#4` replaces `#1`'s flight-time estimate with offline country and
+  distance data, and `frontend#41` reads those fields.
+- `frontend` calls rename/delete from `vacations#3`, reads `lockedProposal` from
+  the list endpoint added in the same chain, and invites people by calling
+  `POST /api/sharing/shares` with `resourceType: "trip"` — which is exactly what
+  `sharing#8` permits.
 
 ---
 
@@ -57,11 +69,12 @@ compared against `X-Auth-Request-User` — so it never matched. Shares were crea
 successfully (201, UI said "shared"), and the recipient silently never gained
 access. **This affected file and folder shares too, not just trips.**
 
+Deploy it the normal way — `nexus-user` has a tag-triggered workflow that
+rebuilds, recreates, runs `doctrine:migrations:migrate` and waits on `/health`:
+
 ```bash
-# on the VPS
-cd <path>/nexus-user
-git fetch --tags origin && git checkout v<next>   # or main, per your flow
-docker compose up -d --build --force-recreate
+git checkout main && git pull
+git tag v1.1.2 && git push origin v1.1.2
 ```
 
 Verify the lookup now returns the sub (a Keycloak UUID, not a UUIDv7 starting
@@ -82,16 +95,31 @@ Cross-check the `id` against `SELECT idp_id FROM nexus_user.user WHERE username=
 
 ## 3. Config — the feature is silently broken without this
 
-Three `.env` changes. None are in any diff.
+Four `.env` changes. None of them are applied by any deploy.
 
-**`nexus-sharing/.env`** — add the new caller:
+Three services gate their `/internal/*` endpoints on `ALLOWED_CALLERS` and reject
+anything not listed. **Append** to whatever each deployed file already holds
+rather than pasting a literal list — the values below are what the `.env.example`
+files carry, and a deployment may legitimately differ:
+
+**`nexus-sharing/.env`** — nexus-vacations reads `GET /internal/shares` and
+`GET /shares/members`:
 ```
-ALLOWED_CALLERS=nexus-files,nexus-vacations
+ALLOWED_CALLERS=<existing>,nexus-vacations
 ```
 
-**`nexus-user/.env`** — same:
+**`nexus-user/.env`** — nexus-vacations resolves a trip owner's display name via
+`GET /internal/users/{sub}`:
 ```
-ALLOWED_CALLERS=nexus-auth,nexus-sharing,nexus-notifications,nexus-vacations
+ALLOWED_CALLERS=<existing>,nexus-vacations
+```
+
+**`nexus-notifications/.env`** — nexus-vacations pushes six event types through
+`POST /internal/notifications`. Miss this one and the failure is near-silent: the
+fan-out path in nexus-vacations catches and logs the rejection rather than
+failing the request, so the only symptom is that no notification ever arrives:
+```
+ALLOWED_CALLERS=<existing>,nexus-vacations
 ```
 
 **`nexus-infra/.env`** — add the DB password:
@@ -171,27 +199,39 @@ as the other services: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_DEPLOY_PATH`
 nexus-user  →  nexus-sharing  →  nexus-vacations  →  nexus-infra  →  nexus-frontend
 ```
 
-Each service follows the existing tag flow:
+Every one of them follows the existing tag flow, and every one is fully
+automated — there is no step here that needs you to SSH in and run compose by
+hand:
 
 ```bash
 git checkout main && git pull
 git tag v1.x.y && git push origin v1.x.y
 ```
 
+Suggested versions: `nexus-user` v1.1.2, `nexus-sharing` v1.2.0,
+`nexus-vacations` v1.0.0, `nexus-infra` v1.2.0, `nexus-frontend` v1.2.0.
+`nexus-notifications` gets **no tag** — its change is the `.env` edit from step 3
+plus a `--force-recreate`; do that before nexus-vacations starts sending.
+
 Two things differ from a normal deploy:
 
-**nexus-infra** carries the Traefik routing for `/api/vacations`. Traefik reads
-`traefik/dynamic/` from a mounted volume and hot-reloads, so a `git pull` on the
-VPS is enough — no container restart needed. Confirm with:
+**nexus-infra** carries the Traefik routing for `/api/vacations`. Its deploy
+workflow runs `compose up -d --remove-orphans`, and Traefik reads
+`traefik/dynamic/` from a mounted volume and hot-reloads, so the route appears
+without restarting Traefik. Gate the frontend on it:
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/api/vacations/health   # expect 200
 ```
 
-**nexus-frontend** must be rebuilt, not restarted — `maplibre-gl` is a new
-dependency:
-```bash
-docker compose up -d --build --force-recreate
+**nexus-frontend** needs no `--build` on the VPS, despite the new `maplibre-gl`
+dependency. Its pipeline builds the image in CI, pushes it to GHCR, and the VPS
+only pulls:
 ```
+docker compose -f compose.yaml -f compose.prod.yaml pull nexus-frontend
+docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --force-recreate nexus-frontend
+```
+That is what the workflow runs for you — reproduced here only so a manual
+recovery uses the right compose files and does not try to build on the box.
 
 ---
 
