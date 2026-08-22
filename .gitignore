@@ -1,3 +1,6 @@
 .env
 traefik/acme.json
 letsencrypt/acme.json
+
+# Local .env backups (contain real secrets — never commit)
+.env.bak.*

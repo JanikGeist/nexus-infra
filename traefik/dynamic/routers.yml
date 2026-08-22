@@ -285,6 +285,29 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Vacations service — public health check (no auth)
+    vacations-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/vacations/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 141
+      service: vacations{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Vacations service — session validated via oauth2-auth. Trip membership
+    # beyond the owner is sourced entirely from nexus-sharing Shares
+    # (resourceType "trip"), checked by the service itself on each request —
+    # no separate invite-accept flow or router-level distinction needed here.
+    api-vacations:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/vacations`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      priority: 140
+      service: vacations{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Grafana (logs UI) — served under /grafana on the MAIN domain (no dedicated
     # subdomain, so no extra DNS record or cert). Gated by oauth2-auth-admin, so
     # only ROLE_ADMIN users can read logs (Grafana can't do its own RBAC — it just
@@ -383,6 +406,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-todos:3000"
+    vacations:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-vacations:3000"
     frontend:
       loadBalancer:
         servers:

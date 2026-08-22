@@ -30,5 +30,9 @@ CREATE DATABASE IF NOT EXISTS \`nexus_todos\`;
 CREATE USER IF NOT EXISTS 'nexus_todos_user'@'%' IDENTIFIED BY '${NEXUS_TODOS_DB_PW:-nexus_todos_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_todos\`.* TO 'nexus_todos_user'@'%';
 
+CREATE DATABASE IF NOT EXISTS \`nexus_vacations\`;
+CREATE USER IF NOT EXISTS 'nexus_vacations_user'@'%' IDENTIFIED BY '${NEXUS_VACATIONS_DB_PW:-nexus_vacations_pw}';
+GRANT ALL PRIVILEGES ON \`nexus_vacations\`.* TO 'nexus_vacations_user'@'%';
+
 FLUSH PRIVILEGES;
 EOSQL
