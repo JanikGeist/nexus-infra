@@ -24,7 +24,7 @@
         {
           "datasource": { "type": "loki", "uid": "loki" },
           "editorMode": "code",
-          "expr": "{compose_service=~\"$compose_service\"} |= `$search`",
+          "expr": "{job=\"docker\", compose_service=~\"$compose_service\"} |= `$search`",
           "queryType": "range",
           "refId": "A"
         }
@@ -39,6 +39,7 @@
   "templating": {
     "list": [
       {
+        "allValue": ".*",
         "current": {},
         "datasource": { "type": "loki", "uid": "loki" },
         "definition": "label_values(compose_service)",
@@ -54,6 +55,7 @@
           "type": 1
         },
         "refresh": 2,
+        "sort": 1,
         "type": "query"
       },
       {
@@ -66,7 +68,7 @@
       }
     ]
   },
-  "time": { "from": "now-1h", "to": "now" },
+  "time": { "from": "now-24h", "to": "now" },
   "timepicker": {},
   "timezone": "browser",
   "title": "Service Logs",
