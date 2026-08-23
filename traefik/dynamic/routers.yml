@@ -410,6 +410,11 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-vacations:3000"
+        # The trip live channel (/api/vacations/{id}/events) is server-sent
+        # events, so frames must reach the browser as they are written rather
+        # than when a buffer happens to fill — same reason as ntfy below.
+        responseForwarding:
+          flushInterval: "100ms"
     frontend:
       loadBalancer:
         servers:
