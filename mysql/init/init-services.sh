@@ -34,5 +34,9 @@ CREATE DATABASE IF NOT EXISTS \`nexus_vacations\`;
 CREATE USER IF NOT EXISTS 'nexus_vacations_user'@'%' IDENTIFIED BY '${NEXUS_VACATIONS_DB_PW:-nexus_vacations_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_vacations\`.* TO 'nexus_vacations_user'@'%';
 
+CREATE DATABASE IF NOT EXISTS \`nexus_realtime\`;
+CREATE USER IF NOT EXISTS 'nexus_realtime_user'@'%' IDENTIFIED BY '${NEXUS_REALTIME_DB_PW:-nexus_realtime_pw}';
+GRANT ALL PRIVILEGES ON \`nexus_realtime\`.* TO 'nexus_realtime_user'@'%';
+
 FLUSH PRIVILEGES;
 EOSQL
