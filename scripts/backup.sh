@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # nexus-infra/scripts/backup.sh
-# Daily MySQL backup with 7-day retention.
+# Daily MySQL + RabbitMQ definitions backup with 7-day retention.
 #
 # Usage (crontab example — run as the deploy user):
 #   0 3 * * * /opt/nexus/nexus-infra/scripts/backup.sh >> /var/log/nexus-backup.log 2>&1
@@ -40,6 +40,17 @@ docker exec mysql mysqldump \
 
 echo "[backup] Backup complete: $(du -sh "$BACKUP_FILE" | cut -f1)"
 
+# RabbitMQ definitions: topology plus users (password hashes) and permissions.
+# Queue contents are transient and deliberately not backed up.
+RABBITMQ_FILE="$BACKUP_DIR/rabbitmq_defs_$TIMESTAMP.json.gz"
+if docker exec rabbitmq rabbitmqctl -q export_definitions - | gzip > "$RABBITMQ_FILE"; then
+  echo "[backup] RabbitMQ definitions: $RABBITMQ_FILE"
+else
+  rm -f "$RABBITMQ_FILE"
+  echo "[backup] WARN: RabbitMQ definitions export failed" >&2
+fi
+
 # Remove backups older than RETAIN_DAYS
 find "$BACKUP_DIR" -name "nexus_*.sql.gz" -mtime +"$RETAIN_DAYS" -delete
+find "$BACKUP_DIR" -name "rabbitmq_defs_*.json.gz" -mtime +"$RETAIN_DAYS" -delete
 echo "[backup] Cleaned up backups older than ${RETAIN_DAYS} days"

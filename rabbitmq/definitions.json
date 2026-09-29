@@ -1,0 +1,32 @@
+{
+  "vhosts": [{ "name": "nexus" }],
+  "exchanges": [
+    {
+      "name": "nexus.events",
+      "vhost": "nexus",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "nexus.commands",
+      "vhost": "nexus",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "nexus.dlx",
+      "vhost": "nexus",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ]
+}

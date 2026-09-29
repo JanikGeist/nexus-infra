@@ -370,6 +370,48 @@ services:
           memory: 128m
           cpus: "0.25"
 
+  # Message broker for service-to-service events and commands (see README
+  # "Messaging"). Internal only: no published ports; services reach it as
+  # rabbitmq:5672 on nexus-net, admins use the UI at /rabbitmq behind SSO.
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    container_name: rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    entrypoint: ["/etc/rabbitmq/entrypoint.sh"]
+    environment:
+      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:-}
+      RABBITMQ_USER_PASSWORD: ${RABBITMQ_USER_PASSWORD:-}
+      RABBITMQ_FILES_PASSWORD: ${RABBITMQ_FILES_PASSWORD:-}
+      RABBITMQ_SHARING_PASSWORD: ${RABBITMQ_SHARING_PASSWORD:-}
+      RABBITMQ_NOTIFICATIONS_PASSWORD: ${RABBITMQ_NOTIFICATIONS_PASSWORD:-}
+      RABBITMQ_TODOS_PASSWORD: ${RABBITMQ_TODOS_PASSWORD:-}
+      RABBITMQ_MEALS_PASSWORD: ${RABBITMQ_MEALS_PASSWORD:-}
+      RABBITMQ_REALTIME_PASSWORD: ${RABBITMQ_REALTIME_PASSWORD:-}
+      RABBITMQ_VACATIONS_PASSWORD: ${RABBITMQ_VACATIONS_PASSWORD:-}
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-nexus.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./rabbitmq/entrypoint.sh:/etc/rabbitmq/entrypoint.sh:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - nexus-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+
 networks:
   nexus-net:
     external: true
@@ -382,3 +424,4 @@ volumes:
   alloy-data:
   grafana-data:
   ntfy-cache:
+  rabbitmq-data:

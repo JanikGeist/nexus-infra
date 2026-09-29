@@ -58,6 +58,45 @@ Quick ingestion check (Loki is not exposed to the host):
 docker exec alloy wget -qO- 'http://loki:3100/loki/api/v1/query?query={compose_service="nexus-files"}'
 ```
 
+## Messaging (RabbitMQ)
+
+Services exchange events and commands asynchronously through RabbitMQ 4 (`rabbitmq/`). Rule of
+thumb: if the caller needs the answer to reply to the user, keep HTTP; if it is informing others
+that something happened, or asking for work that can finish later, use the broker.
+
+- **Internal only.** AMQP is reachable as `rabbitmq:5672` on `nexus-net`; no port is published.
+  Services connect with `AMQP_URL=amqp://<service>:<password>@rabbitmq:5672/nexus`.
+- **Topology** (`rabbitmq/definitions.json`, loaded at boot), vhost `nexus`:
+  - `nexus.events`: topic exchange for facts, routing key `<service>.<aggregate>.<event>`
+    (e.g. `files.file.deleted`).
+  - `nexus.commands`: direct exchange for work with exactly one owner (e.g. `notifications.send`).
+  - `nexus.dlx`: topic dead-letter exchange.
+  - Queues are not defined here: each consuming service declares its own durable quorum queues
+    `<service>.<purpose>` and their bindings at startup, with `x-delivery-limit: 5`,
+    `x-dead-letter-exchange: nexus.dlx` and `x-dead-letter-routing-key: <service>.<purpose>`, plus a
+    parking queue `<service>.<purpose>.dlq` bound to `nexus.dlx` with that routing key.
+- **Users** come from `.env`, not from the definitions file: `rabbitmq/entrypoint.sh` applies
+  `admin` plus one user per service (`RABBITMQ_<SERVICE>_PASSWORD`) on every container start, and
+  `make rabbitmq-users` re-applies them to the running broker. A service whose password is empty
+  gets no user. Each service may:
+  - configure only queues named `<service>.*`
+  - publish to `nexus.events` / `nexus.commands` / `nexus.dlx`, with `nexus.events` and `nexus.dlx`
+    routing keys limited to `<service>.*`
+  - read (bind and consume) from the shared exchanges and its own queues.
+- **Caller identity.** Publishers set the AMQP `user_id` property to their broker user. RabbitMQ
+  rejects a message whose `user_id` doesn't match the connection's user, so consumers can trust it
+  the way they trust the delegation JWT's `caller` claim.
+- **Envelope** (JSON, `content_type: application/json`, `message_id` = `id`):
+  ```json
+  { "id": "uuid", "type": "files.file.deleted", "version": 1,
+    "occurredAt": "ISO-8601", "source": "nexus-files",
+    "correlationId": "optional", "data": { } }
+  ```
+- **Management UI** at `/rabbitmq` on the main domain, behind `oauth2-auth-admin` (ROLE_ADMIN only),
+  then the broker's own `admin` login (`RABBITMQ_ADMIN_PASSWORD`).
+- **Backups:** `scripts/backup.sh` exports the definitions (topology, users as password hashes,
+  permissions). Queue contents are transient and not backed up.
+
 ## Config reference
 - Compose: `docker-compose.yml` (Traefik, MySQL 8, Keycloak 24, whoami, app stubs).
 - Traefik static: `traefik/traefik.yml` (dashboard, entrypoints).
