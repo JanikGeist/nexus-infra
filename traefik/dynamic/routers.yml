@@ -202,69 +202,6 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Devices service — public health check (no auth)
-    devices-health:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/health`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 127
-      service: devices{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Devices service — OpenAPI spec for the API docs portal. Devices has no general
-    # PathPrefix(/api/devices) router (its paths are split into public/device-secret/user
-    # routers), so the spec needs its own route. Gated by oauth2-auth like the other
-    # services' specs (200 only for an authenticated browser session).
-    devices-openapi:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/openapi.json`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
-      priority: 127
-      service: devices{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Devices service — public endpoints: claim (pairing) + firmware download (no auth)
-    devices-public:
-      rule: "Host(`{{ $domain }}`) && (Path(`/api/devices/claim`) || PathPrefix(`/api/devices/firmware`))"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 126
-      service: devices{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Devices telemetry — device-facing, no session (device authenticates via X-Device-Secret)
-    devices-telemetry:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/devices/telemetry`) && Method(`POST`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 125
-      service: devices{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Plants service — public health check (no auth)
-    plants-health:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/plants/health`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 124
-      service: plants{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Plants service — session validated via oauth2-auth
-    api-plants:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/plants`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
-      priority: 122
-      service: plants{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
     # Todos service — public health check (no auth)
     todos-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/todos/health`)"
@@ -432,14 +369,6 @@ http:
       loadBalancer:
         servers:
           - url: "{{ $haUpstream }}"
-    devices:
-      loadBalancer:
-        servers:
-          - url: "http://nexus-devices:3000"
-    plants:
-      loadBalancer:
-        servers:
-          - url: "http://nexus-plants:3000"
     todos:
       loadBalancer:
         servers:
