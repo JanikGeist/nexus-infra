@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev
+.PHONY: start stop logs seed-dev rabbitmq-users
 
 start:
 	docker compose up -d
@@ -21,3 +21,11 @@ seed-dev:
 	    -r nexus -s ifResourceExists=SKIP -f /tmp/dev-users.json && \
 	docker exec keycloak rm /tmp/dev-users.json && \
 	echo "Dev users imported."
+
+# Re-apply the RabbitMQ users and permissions from .env to the running broker
+# (also done automatically on every container start).
+rabbitmq-users:
+	@set -a && . ./.env && set +a && \
+	docker exec \
+	    $$(env | grep -o '^RABBITMQ_[A-Z]*_PASSWORD' | sed 's/^/-e /') \
+	    rabbitmq /etc/rabbitmq/entrypoint.sh users

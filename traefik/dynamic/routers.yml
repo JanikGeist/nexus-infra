@@ -299,6 +299,19 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # RabbitMQ management UI — under /rabbitmq on the MAIN domain, admin-only
+    # (oauth2-auth-admin), same pattern as Grafana. The UI then asks for the
+    # broker's own `admin` login. No StripPrefix: RabbitMQ serves under
+    # /rabbitmq itself (management.path_prefix). AMQP (5672) is never routed.
+    rabbitmq:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/rabbitmq`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, oauth2-auth-admin, hsts]
+      priority: 50
+      service: rabbitmq{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # ntfy — self-hosted phone push. Deliberately NOT behind oauth2-auth: the
     # ntfy phone app authenticates with its own access token and cannot carry the
     # oauth2-proxy session cookie, so forwardAuth would break subscriptions. The
@@ -402,6 +415,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://grafana:3000"
+    rabbitmq:
+      loadBalancer:
+        servers:
+          - url: "http://rabbitmq:15672"
     ntfy:
       loadBalancer:
         servers:
