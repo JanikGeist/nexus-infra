@@ -18,10 +18,6 @@ CREATE DATABASE IF NOT EXISTS \`nexus_notifications\`;
 CREATE USER IF NOT EXISTS 'nexus_notifications_user'@'%' IDENTIFIED BY '${NEXUS_NOTIFICATIONS_DB_PW:-nexus_notifications_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_notifications\`.* TO 'nexus_notifications_user'@'%';
 
-CREATE DATABASE IF NOT EXISTS \`nexus_devices\`;
-CREATE USER IF NOT EXISTS 'nexus_devices_user'@'%' IDENTIFIED BY '${NEXUS_DEVICES_DB_PW:-nexus_devices_pw}';
-GRANT ALL PRIVILEGES ON \`nexus_devices\`.* TO 'nexus_devices_user'@'%';
-
 CREATE DATABASE IF NOT EXISTS \`nexus_todos\`;
 CREATE USER IF NOT EXISTS 'nexus_todos_user'@'%' IDENTIFIED BY '${NEXUS_TODOS_DB_PW:-nexus_todos_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_todos\`.* TO 'nexus_todos_user'@'%';
