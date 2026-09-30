@@ -54,8 +54,6 @@ COLUMNS=(
   "nexus_notifications UserChannelSetting userId"
   "nexus_notifications WebPushSubscription userId"
   "nexus_devices devices owner_user_id"
-  "nexus_plants rooms owner_user_id"
-  "nexus_plants plants owner_user_id"
 )
 
 run_sql() {

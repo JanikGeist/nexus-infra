@@ -22,10 +22,6 @@ CREATE DATABASE IF NOT EXISTS \`nexus_devices\`;
 CREATE USER IF NOT EXISTS 'nexus_devices_user'@'%' IDENTIFIED BY '${NEXUS_DEVICES_DB_PW:-nexus_devices_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_devices\`.* TO 'nexus_devices_user'@'%';
 
-CREATE DATABASE IF NOT EXISTS \`nexus_plants\`;
-CREATE USER IF NOT EXISTS 'nexus_plants_user'@'%' IDENTIFIED BY '${NEXUS_PLANTS_DB_PW:-nexus_plants_pw}';
-GRANT ALL PRIVILEGES ON \`nexus_plants\`.* TO 'nexus_plants_user'@'%';
-
 CREATE DATABASE IF NOT EXISTS \`nexus_todos\`;
 CREATE USER IF NOT EXISTS 'nexus_todos_user'@'%' IDENTIFIED BY '${NEXUS_TODOS_DB_PW:-nexus_todos_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_todos\`.* TO 'nexus_todos_user'@'%';

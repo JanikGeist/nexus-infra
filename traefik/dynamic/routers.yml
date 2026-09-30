@@ -245,26 +245,6 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    # Plants service — public health check (no auth)
-    plants-health:
-      rule: "Host(`{{ $domain }}`) && Path(`/api/plants/health`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
-      priority: 124
-      service: plants{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
-    # Plants service — session validated via oauth2-auth
-    api-plants:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/plants`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
-      priority: 122
-      service: plants{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
     # Todos service — public health check (no auth)
     todos-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/todos/health`)"
@@ -436,10 +416,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-devices:3000"
-    plants:
-      loadBalancer:
-        servers:
-          - url: "http://nexus-plants:3000"
     todos:
       loadBalancer:
         servers:
