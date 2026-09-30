@@ -303,10 +303,11 @@ http:
     # (oauth2-auth-admin), same pattern as Grafana. The UI then asks for the
     # broker's own `admin` login. No StripPrefix: RabbitMQ serves under
     # /rabbitmq itself (management.path_prefix). AMQP (5672) is never routed.
+    # rabbitmq-slash redirects the bare /rabbitmq to /rabbitmq/ before the gate.
     rabbitmq:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/rabbitmq`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth-admin, hsts]
+      middlewares: [rabbitmq-slash, strip-user-headers, oauth2-auth-admin, hsts]
       priority: 50
       service: rabbitmq{{ if $certResolver }}
       tls:

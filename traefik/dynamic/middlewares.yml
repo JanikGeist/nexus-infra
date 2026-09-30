@@ -112,3 +112,12 @@ http:
         stsIncludeSubdomains: true
         stsPreload: true
         forceSTSHeader: true
+
+    # RabbitMQ management UI loads its assets relatively (js/…, css/…). At
+    # /rabbitmq without the trailing slash they resolve to /js/…, fall through to
+    # the frontend catch-all and the UI renders empty — so add the slash first.
+    rabbitmq-slash:
+      redirectRegex:
+        regex: "^(https?://[^/]+/rabbitmq)$"
+        replacement: "${1}/"
+        permanent: true
