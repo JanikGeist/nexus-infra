@@ -283,6 +283,26 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Meals service — public health check (no auth)
+    meals-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/meals/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, strip-api-service]
+      priority: 147
+      service: meals{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    # Meals service — session validated via oauth2-auth
+    api-meals:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/meals`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      priority: 146
+      service: meals{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Grafana (logs UI) — served under /grafana on the MAIN domain (no dedicated
     # subdomain, so no extra DNS record or cert). Gated by oauth2-auth-admin, so
     # only ROLE_ADMIN users can read logs (Grafana can't do its own RBAC — it just
@@ -387,6 +407,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-todos:3000"
+    meals:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-meals:3000"
     realtime:
       loadBalancer:
         servers:

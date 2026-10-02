@@ -30,5 +30,9 @@ CREATE DATABASE IF NOT EXISTS \`nexus_realtime\`;
 CREATE USER IF NOT EXISTS 'nexus_realtime_user'@'%' IDENTIFIED BY '${NEXUS_REALTIME_DB_PW:-nexus_realtime_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_realtime\`.* TO 'nexus_realtime_user'@'%';
 
+CREATE DATABASE IF NOT EXISTS \`nexus_meals\`;
+CREATE USER IF NOT EXISTS 'nexus_meals_user'@'%' IDENTIFIED BY '${NEXUS_MEALS_DB_PW:-nexus_meals_pw}';
+GRANT ALL PRIVILEGES ON \`nexus_meals\`.* TO 'nexus_meals_user'@'%';
+
 FLUSH PRIVILEGES;
 EOSQL

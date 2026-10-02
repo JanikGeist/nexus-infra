@@ -75,6 +75,7 @@ services:
       KEYCLOAK_PW: ${KEYCLOAK_PW}
       NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
       NEXUS_FILES_DB_PW: ${NEXUS_FILES_DB_PW:-nexus_files_pw}
+      NEXUS_MEALS_DB_PW: ${NEXUS_MEALS_DB_PW:-nexus_meals_pw}
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
