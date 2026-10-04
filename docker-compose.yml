@@ -100,13 +100,22 @@ services:
     ports:
       - "127.0.0.1:3306:3306"
   keycloak:
-    image: quay.io/keycloak/keycloak:24.0
+    # Pinned to an exact release: the AI connector relies on experimental
+    # features (cimd, resource-indicators) that must be re-tested on every bump.
+    image: quay.io/keycloak/keycloak:26.8.0
     container_name: keycloak
     restart: unless-stopped
     command: ["start-dev", "--import-realm", "--proxy-headers=xforwarded", "--hostname-strict=false"]
     environment:
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Only used to create the master admin on an empty database; an existing
+      # admin user in the DB is left untouched. The .env names predate Keycloak 26.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # /health/ready and /health/live on the management port 9000 (not routed by Traefik).
+      KC_HEALTH_ENABLED: "true"
+      # Single node behind Traefik: no sticky-session route suffix on AUTH_SESSION_ID
+      # (attaching it is deprecated in 26.8 and logs a warning on every start).
+      KC_SPI_STICKY_SESSION_ENCODER__INFINISPAN__SHOULD_ATTACH_ROUTE: "false"
       KC_DB: mysql
       KC_DB_URL_HOST: mysql
       KC_DB_URL_DATABASE: ${KEYCLOAK_DB}

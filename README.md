@@ -28,7 +28,7 @@ TLS is pre-wired with a `websecure` entrypoint in configs but left disabled unti
   Response should **not** include any `X-User-*` headers.
 
 ## Keycloak seed (realm `nexus`)
-- Admin console: `http://localhost:8082` (user/pass from `.env`: `KEYCLOAK_ADMIN`/`KEYCLOAK_ADMIN_PASSWORD`; defaults `admin`/`admin`).
+- Admin console: `http://localhost:8082` (user/pass from `.env`: `KEYCLOAK_ADMIN`/`KEYCLOAK_ADMIN_PASSWORD`; defaults `admin`/`admin`). Compose passes them as `KC_BOOTSTRAP_ADMIN_*`, which only create the master admin on an empty database.
 - Seeded users: `admin` / password `admin` (roles: ROLE_ADMIN, ROLE_USER), `user` / password `user` (role: ROLE_USER).
 - Clients:
   - `nexus-frontend` (public PKCE): redirect URIs `http://frontend.localhost/login-callback`, `http://localhost:3000/login-callback`; web origins `http://frontend.localhost`, `http://localhost:3000`.
@@ -98,6 +98,6 @@ that something happened, or asking for work that can finish later, use the broke
   permissions). Queue contents are transient and not backed up.
 
 ## Config reference
-- Compose: `docker-compose.yml` (Traefik, MySQL 8, Keycloak 24, whoami, app stubs).
+- Compose: `docker-compose.yml` (Traefik, MySQL 8, Keycloak 26, whoami, app stubs).
 - Traefik static: `traefik/traefik.yml` (dashboard, entrypoints).
 - Traefik dynamic: `traefik/dynamic/routers.yml` (host routing) and `traefik/dynamic/middlewares.yml` (ForwardAuth to `http://nexus-core:8000/auth/forward`, header strip middleware).
