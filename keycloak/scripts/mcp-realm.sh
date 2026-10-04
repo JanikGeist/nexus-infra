@@ -10,8 +10,11 @@
 #     Client ID Metadata Document (CIMD) URL on a trusted domain; PKCE S256 and
 #     consent are enforced, and the only resource they may ask for is the MCP
 #     endpoint (with feature resource-indicators that resource becomes `aud`)
-#   - confidential client `<MCP_CANONICAL_URI>`: nexus-mcp's own client, used
-#     for token exchange towards the services (TKT-79)
+#   - confidential client `<MCP_CANONICAL_URI>`: nexus-mcp's own client, the
+#     requester in the token exchange (TKT-79). Exchanged tokens get
+#     aud=nexus-api (client `nexus-api`, scope `nexus-api-audience`), sub, email,
+#     username, and only the realm role ROLE_USER (fullScopeAllowed=false), so
+#     an admin's exchanged token never carries ROLE_ADMIN
 #   - sessions: offline sessions (AI connections) end after 30 days at the
 #     latest; refresh tokens rotate and can't be reused. Keycloak only rotates
 #     realm-wide, so this also covers the web login: oauth2-proxy must use its
@@ -132,5 +135,42 @@ else
   echo "$client_json" | kc update "clients/$client_id" -r "$REALM" -f - >/dev/null
   log "client $MCP_CANONICAL_URI updated (secret unchanged)"
 fi
+
+# --- token exchange: target audience nexus-api ----------------------------------
+api_id=$(kc get clients -r "$REALM" -q clientId=nexus-api --fields id |
+  python3 -c 'import json,sys; c=json.load(sys.stdin); print(c[0]["id"] if c else "")')
+api_json='{"clientId":"nexus-api","name":"Nexus APIs (audience of exchanged AI tokens)","description":"Only accepted by oauth2-proxy-bearer; no login flows","publicClient":false,"standardFlowEnabled":false,"implicitFlowEnabled":false,"directAccessGrantsEnabled":false,"serviceAccountsEnabled":false,"fullScopeAllowed":false}'
+if [ -z "$api_id" ]; then
+  echo "$api_json" | kc create clients -r "$REALM" -f - >/dev/null
+  log "client nexus-api created"
+else
+  echo "$api_json" | kc update "clients/$api_id" -r "$REALM" -f - >/dev/null
+fi
+
+aud_scope_id=$(kc get client-scopes -r "$REALM" --fields id,name |
+  python3 -c 'import json,sys; print(next((s["id"] for s in json.load(sys.stdin) if s["name"]=="nexus-api-audience"), ""))')
+if [ -z "$aud_scope_id" ]; then
+  kc create client-scopes -r "$REALM" -f - >/dev/null <<'JSON'
+{"name":"nexus-api-audience","protocol":"openid-connect","description":"Adds aud nexus-api to tokens nexus-mcp gets by token exchange",
+ "attributes":{"include.in.token.scope":"false","display.on.consent.screen":"false"},
+ "protocolMappers":[{"name":"audience nexus-api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper",
+   "config":{"included.client.audience":"nexus-api","access.token.claim":"true","id.token.claim":"false","introspection.token.claim":"true"}}]}
+JSON
+  aud_scope_id=$(kc get client-scopes -r "$REALM" --fields id,name |
+    python3 -c 'import json,sys; print(next(s["id"] for s in json.load(sys.stdin) if s["name"]=="nexus-api-audience"))')
+  log "client scope nexus-api-audience created"
+fi
+
+# nexus-mcp's client: the audience scope and the identity scopes by default,
+# nexus:read as the scope tool calls request, ROLE_USER as the only role.
+for default_scope in nexus-api-audience basic profile email roles; do
+  id=$(kc get client-scopes -r "$REALM" --fields id,name |
+    python3 -c 'import json,sys; print(next(s["id"] for s in json.load(sys.stdin) if s["name"]==sys.argv[1]))' "$default_scope")
+  kc update "clients/$client_id/default-client-scopes/$id" -r "$REALM" >/dev/null
+done
+kc update "clients/$client_id/optional-client-scopes/$scope_id" -r "$REALM" >/dev/null
+kc get "roles/ROLE_USER" -r "$REALM" --fields id,name | python3 -c 'import json,sys; print(json.dumps([json.load(sys.stdin)]))' |
+  kc create "clients/$client_id/scope-mappings/realm" -r "$REALM" -f - >/dev/null
+log "token exchange: audience nexus-api, scope $SCOPE, role ROLE_USER only"
 
 log "done"

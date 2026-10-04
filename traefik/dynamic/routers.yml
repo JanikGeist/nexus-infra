@@ -223,6 +223,19 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Todos for AI tool calls (nexus-mcp): requests carrying a Bearer token go
+    # to oauth2-proxy-bearer, which only accepts exchanged tokens (aud=nexus-api).
+    # Higher priority than api-todos/todos-health, so a Bearer request never
+    # falls through to the cookie check.
+    api-todos-bearer:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/todos`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, oauth2-auth-bearer, strip-api-service, hsts]
+      priority: 200
+      service: todos{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Vacations service — public health check (no auth)
     vacations-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/vacations/health`)"

@@ -34,6 +34,21 @@ http:
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
 
+    # Bearer check for AI tool calls (nexus-mcp). A separate oauth2-proxy that
+    # only accepts JWTs with aud=nexus-api — the tokens nexus-mcp gets by token
+    # exchange — and has no cookie login. Attached only to the *-bearer routers
+    # of services that offer MCP tools, so such a token is useless anywhere
+    # else; the main oauth2-proxy stays cookie-only.
+    oauth2-auth-bearer:
+      forwardAuth:
+        address: "http://oauth2-proxy-bearer:4180/oauth2/auth"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+          - X-Auth-Request-Preferred-Username
+          - X-Auth-Request-Groups
+
     # Strips inbound identity headers to prevent spoofing from external clients.
     strip-user-headers:
       headers:
