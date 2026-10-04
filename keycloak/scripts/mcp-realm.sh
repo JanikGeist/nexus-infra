@@ -13,7 +13,9 @@
 #   - confidential client `<MCP_CANONICAL_URI>`: nexus-mcp's own client, used
 #     for token exchange towards the services (TKT-79)
 #   - sessions: offline sessions (AI connections) end after 30 days at the
-#     latest; refresh tokens rotate and can't be reused (realm-wide)
+#     latest. Refresh-token rotation is NOT set here: Keycloak only has it
+#     realm-wide, and oauth2-proxy's cookie session store can't serialise
+#     concurrent refreshes, so rotation logs web users out (TKT-70, open decision)
 #
 # Needs the Keycloak features cimd and resource-indicators (docker-compose.yml).
 #
@@ -68,10 +70,8 @@ kc update "default-optional-client-scopes/$scope_id" -r "$REALM" >/dev/null
 kc update "realms/$REALM" \
   -s offlineSessionMaxLifespanEnabled=true \
   -s "offlineSessionMaxLifespan=$OFFLINE_MAX_SECONDS" \
-  -s "offlineSessionIdleTimeout=$OFFLINE_MAX_SECONDS" \
-  -s revokeRefreshToken=true \
-  -s refreshTokenMaxReuse=0
-log "offline sessions capped at 30 days, refresh tokens rotate"
+  -s "offlineSessionIdleTimeout=$OFFLINE_MAX_SECONDS"
+log "offline sessions capped at 30 days"
 
 # --- client policy for CIMD clients --------------------------------------------
 domains=$(json_list "$TRUSTED_DOMAINS")
