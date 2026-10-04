@@ -155,9 +155,7 @@ services:
       OAUTH2_PROXY_REDIRECT_URL: ${OAUTH2_PROXY_REDIRECT_URL:-http://login.nexus.localhost/oauth2/callback}
       OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?generate with openssl rand -base64 32 | tr -- '+/' '-_'}
       OAUTH2_PROXY_COOKIE_DOMAINS: ${OAUTH2_PROXY_COOKIE_DOMAINS:-.nexus.localhost}
-      # Must cover the Keycloak host too: logout chains /oauth2/sign_out?rd=<Keycloak
-      # end-session URL>, and a rejected rd silently skips the Keycloak logout.
-      OAUTH2_PROXY_WHITELIST_DOMAINS: ${OAUTH2_PROXY_WHITELIST_DOMAINS:-.nexus.localhost,keycloak.localhost}
+      OAUTH2_PROXY_WHITELIST_DOMAINS: ${OAUTH2_PROXY_WHITELIST_DOMAINS:-.nexus.localhost}
       OAUTH2_PROXY_COOKIE_SECURE: ${OAUTH2_PROXY_COOKIE_SECURE:-false}
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
       OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
@@ -181,6 +179,11 @@ services:
       OAUTH2_PROXY_PASS_ACCESS_TOKEN: "false"
       OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      # /oauth2/sign_out also ends the Keycloak SSO session server-side. With the
+      # id_token as hint Keycloak skips its "Do you want to log out?" page, so the
+      # frontend only needs /oauth2/sign_out?rd=<app>/login. Built from the issuer
+      # (public URL, reached via extra_hosts) because the hint's iss must match.
+      OAUTH2_PROXY_BACKEND_LOGOUT_URL: "${OAUTH2_PROXY_OIDC_ISSUER_URL:-http://keycloak.localhost/realms/nexus}/protocol/openid-connect/logout?id_token_hint={id_token}"
       # Forward-auth only — no upstream to proxy; /oauth2/auth is the endpoint Traefik calls.
       OAUTH2_PROXY_UPSTREAMS: static://202
     extra_hosts:
