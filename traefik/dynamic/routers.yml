@@ -226,11 +226,12 @@ http:
     # Todos for AI tool calls (nexus-mcp): requests carrying a Bearer token go
     # to oauth2-proxy-bearer, which only accepts exchanged tokens (aud=nexus-api).
     # Higher priority than api-todos/todos-health, so a Bearer request never
-    # falls through to the cookie check.
+    # falls through to the cookie check. mcp-gate then allows only the opted-in
+    # tool operations (TKT-78); every *-bearer router needs it.
     api-todos-bearer:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/todos`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth-bearer, strip-api-service, hsts]
+      middlewares: [strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service, hsts]
       priority: 200
       service: todos{{ if $certResolver }}
       tls:
