@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp
 
 start:
 	docker compose up -d
@@ -29,3 +29,9 @@ rabbitmq-users:
 	docker exec \
 	    $$(env | grep -o '^RABBITMQ_[A-Z]*_PASSWORD' | sed 's/^/-e /') \
 	    rabbitmq /etc/rabbitmq/entrypoint.sh users
+
+# Configure realm nexus for the AI connector (nexus-mcp): scope nexus:read, the
+# CIMD client policy, nexus-mcp's client and session limits. Idempotent; reads
+# MCP_* and KEYCLOAK_ADMIN* from .env. Needs the cimd + resource-indicators features.
+keycloak-mcp:
+	@set -a && . ./.env && set +a && ./keycloak/scripts/mcp-realm.sh

@@ -14,7 +14,7 @@ VHOST=nexus
 # Short service names: the broker user, the AMQP user_id a service stamps on
 # its messages, and the prefix of its queues (<service>.<purpose>) and of the
 # events it may publish (<service>.<aggregate>.<event>).
-SERVICES="user files sharing notifications todos meals realtime vacations"
+SERVICES="user files sharing notifications todos meals realtime vacations mcp"
 
 log() { echo "[rabbitmq-users] $*"; }
 

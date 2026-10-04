@@ -36,6 +36,7 @@ services:
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN}
       NEXUS_LOGIN_DOMAIN: ${NEXUS_LOGIN_DOMAIN}
       NEXUS_NTFY_DOMAIN: ${NEXUS_NTFY_DOMAIN}
+      NEXUS_MCP_DOMAIN: ${NEXUS_MCP_DOMAIN}
       NEXUS_CERT_RESOLVER: letsencrypt
       # Traefik reads ACME email via its own env var naming convention
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${ACME_EMAIL}
@@ -53,6 +54,8 @@ services:
       - "--hostname=${NEXUS_KEYCLOAK_DOMAIN}"
       - "--hostname-strict=true"
       - "--http-enabled=true"
+      # AI connector (nexus-mcp): experimental in 26.8, see docker-compose.yml
+      - "--features=cimd,resource-indicators"
     volumes:
       # Mount only the production realm — excludes realm-nexus-dev-users.json
       - ./keycloak/import/realm-nexus.json:/opt/keycloak/data/import/realm-nexus.json:ro
