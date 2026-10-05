@@ -8,7 +8,9 @@
 #     per tool source, e.g. `todos:write` ("Create and change your todos"):
 #     optional, never realm defaults, so they never land in oauth2-proxy / Home
 #     Assistant tokens. Clients ask for a write scope only when a write tool
-#     answers with a scope challenge (step-up, TKT-72)
+#     answers with a scope challenge (step-up, TKT-72). Keycloak stores a CIMD
+#     client on first use with the optional scopes of that moment, so a new
+#     scope is also added to every CIMD client registered before it
 #   - client policy `mcp-cimd-clients`: AI clients identify themselves with a
 #     Client ID Metadata Document (CIMD) URL on a trusted domain; PKCE S256 and
 #     consent are enforced, and the only resource they may ask for is the MCP
@@ -189,5 +191,26 @@ kc get "roles/ROLE_USER" -r "$REALM" --fields id,name | python3 -c 'import json,
   kc create "clients/$client_id/scope-mappings/realm" -r "$REALM" -f - >/dev/null
 scope_names="${MCP_SCOPES[*]%%|*}"
 log "token exchange: audience nexus-api, scopes ${scope_names// /, }, role ROLE_USER only"
+
+# --- AI clients registered before a scope existed --------------------------------
+# A CIMD client is persisted as an ordinary client whose clientId is its metadata
+# URL; it keeps the optional scopes the realm had when it first signed in.
+kc get clients -r "$REALM" --fields id,clientId | python3 -c '
+import json, sys
+from urllib.parse import urlsplit
+domains, own = json.loads(sys.argv[1]), sys.argv[2]
+def trusted(host):
+    return any(host == d or (d.startswith("*.") and host.endswith(d[1:])) for d in domains)
+for c in json.load(sys.stdin):
+    url = urlsplit(c["clientId"])
+    if c["clientId"] != own and url.scheme in ("http", "https") and trusted(url.hostname or ""):
+        print(c["id"], c["clientId"])
+' "$domains" "$MCP_CANONICAL_URI" | while read -r cimd_id cimd_client; do
+  for id in "${mcp_scope_ids[@]}"; do
+    # </dev/null: kc runs `docker exec -i`, which would swallow the loop's input
+    kc update "clients/$cimd_id/optional-client-scopes/$id" -r "$REALM" >/dev/null </dev/null
+  done
+  log "AI client $cimd_client: optional scopes ${scope_names// /, }"
+done
 
 log "done"
