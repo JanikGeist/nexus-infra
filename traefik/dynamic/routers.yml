@@ -318,6 +318,17 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # Meals for AI tool calls (TKT-73): exchanged bearer tokens, checked by
+    # oauth2-auth-bearer and then mcp-gate (only @McpTool operations).
+    api-meals-bearer:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/meals`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service, hsts]
+      priority: 200
+      service: meals{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Grafana (logs UI) — served under /grafana on the MAIN domain (no dedicated
     # subdomain, so no extra DNS record or cert). Gated by oauth2-auth-admin, so
     # only ROLE_ADMIN users can read logs (Grafana can't do its own RBAC — it just

@@ -41,6 +41,7 @@ REALM=nexus
 MCP_SCOPES=(
   "nexus:read|Read your Nexus data|Read access to your own Nexus data for connected AI clients"
   "todos:write|Create and change your todos|Lets connected AI clients create, change and complete your todos"
+  "meals:write|Change your meal plan and shopping list|Lets connected AI clients plan meals and change your shopping list"
 )
 PROFILE=mcp-cimd
 POLICY=mcp-cimd-clients
