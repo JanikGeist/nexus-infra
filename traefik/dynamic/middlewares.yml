@@ -76,6 +76,13 @@ http:
         burst: 120
         period: 1m
 
+    # The public ntfy approval buttons: a person taps a few per minute at most.
+    approval-action-rate-limit:
+      rateLimit:
+        average: 10
+        burst: 20
+        period: 1m
+
     strip-api-service:
       stripPrefixRegex:
         regex:
