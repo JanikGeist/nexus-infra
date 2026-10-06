@@ -17,6 +17,12 @@ x-dev-keycloak: &dev-keycloak
   OAUTH2_PROXY_VALIDATE_URL: http://keycloak:8080/realms/nexus/protocol/openid-connect/userinfo
 
 services:
+  # The dev public Keycloak URL. Only here, never in docker-compose.yml: Compose
+  # merges port lists, so a port in the base file would be published on the VPS too.
+  keycloak:
+    ports:
+      - "127.0.0.1:8180:8080"
+
   oauth2-proxy:
     environment:
       <<: *dev-keycloak
