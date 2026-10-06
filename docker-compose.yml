@@ -100,13 +100,22 @@ services:
     ports:
       - "127.0.0.1:3306:3306"
   keycloak:
-    image: quay.io/keycloak/keycloak:24.0
+    # Pinned to an exact release: the AI connector relies on experimental
+    # features (cimd, resource-indicators) that must be re-tested on every bump.
+    image: quay.io/keycloak/keycloak:26.8.0
     container_name: keycloak
     restart: unless-stopped
     command: ["start-dev", "--import-realm", "--proxy-headers=xforwarded", "--hostname-strict=false"]
     environment:
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Only used to create the master admin on an empty database; an existing
+      # admin user in the DB is left untouched. The .env names predate Keycloak 26.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # /health/ready and /health/live on the management port 9000 (not routed by Traefik).
+      KC_HEALTH_ENABLED: "true"
+      # Single node behind Traefik: no sticky-session route suffix on AUTH_SESSION_ID
+      # (attaching it is deprecated in 26.8 and logs a warning on every start).
+      KC_SPI_STICKY_SESSION_ENCODER__INFINISPAN__SHOULD_ATTACH_ROUTE: "false"
       KC_DB: mysql
       KC_DB_URL_HOST: mysql
       KC_DB_URL_DATABASE: ${KEYCLOAK_DB}
@@ -170,6 +179,11 @@ services:
       OAUTH2_PROXY_PASS_ACCESS_TOKEN: "false"
       OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      # /oauth2/sign_out also ends the Keycloak SSO session server-side. With the
+      # id_token as hint Keycloak skips its "Do you want to log out?" page, so the
+      # frontend only needs /oauth2/sign_out?rd=<app>/login. Built from the issuer
+      # (public URL, reached via extra_hosts) because the hint's iss must match.
+      OAUTH2_PROXY_BACKEND_LOGOUT_URL: "${OAUTH2_PROXY_OIDC_ISSUER_URL:-http://keycloak.localhost/realms/nexus}/protocol/openid-connect/logout?id_token_hint={id_token}"
       # Forward-auth only — no upstream to proxy; /oauth2/auth is the endpoint Traefik calls.
       OAUTH2_PROXY_UPSTREAMS: static://202
     extra_hosts:
