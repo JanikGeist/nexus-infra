@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Configures realm `nexus` for the AI connector (nexus-mcp). Idempotent: run it
+# after every change here, against dev or prod (`make keycloak-mcp`). The prod
+# realm is edited in place (never re-imported), so this script, not
+# realm-nexus.json, is the source of truth for everything below.
+#
+#   - client scope `nexus:read` ("Read your Nexus data"): optional, never a realm
+#     default, so it never lands in oauth2-proxy / Home Assistant tokens
+#   - client policy `mcp-cimd-clients`: AI clients identify themselves with a
+#     Client ID Metadata Document (CIMD) URL on a trusted domain; PKCE S256 and
+#     consent are enforced, and the only resource they may ask for is the MCP
+#     endpoint (with feature resource-indicators that resource becomes `aud`)
+#   - confidential client `<MCP_CANONICAL_URI>`: nexus-mcp's own client, used
+#     for token exchange towards the services (TKT-79)
+#   - sessions: offline sessions (AI connections) end after 30 days at the
+#     latest; refresh tokens rotate and can't be reused. Keycloak only rotates
+#     realm-wide, so this also covers the web login: oauth2-proxy must use its
+#     Redis session store (it locks refreshes; the cookie store gets logged out)
+#
+# Needs the Keycloak features cimd and resource-indicators (docker-compose.yml).
+#
+# Environment (from nexus-infra/.env):
+#   KEYCLOAK_ADMIN, KEYCLOAK_ADMIN_PASSWORD  master admin
+#   MCP_CANONICAL_URI           e.g. https://mcp.nexusofconstructs.de/mcp
+#   MCP_CIMD_TRUSTED_DOMAINS    comma-separated hosts allowed for client_id and
+#                               redirect URIs (wildcards like *.claude.ai work)
+#   MCP_CIMD_ALLOW_HTTP         true only in development
+set -euo pipefail
+
+REALM=nexus
+SCOPE=nexus:read
+PROFILE=mcp-cimd
+POLICY=mcp-cimd-clients
+OFFLINE_MAX_SECONDS=$((30 * 24 * 3600))
+
+: "${KEYCLOAK_ADMIN:?}" "${KEYCLOAK_ADMIN_PASSWORD:?}" "${MCP_CANONICAL_URI:?}"
+TRUSTED_DOMAINS="${MCP_CIMD_TRUSTED_DOMAINS:-claude.ai,localhost,127.0.0.1}"
+ALLOW_HTTP="${MCP_CIMD_ALLOW_HTTP:-false}"
+
+kc() { docker exec -i keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
+log() { echo "[keycloak-mcp] $*"; }
+# Comma list -> JSON array of strings.
+json_list() { python3 -c 'import json,sys; print(json.dumps([s.strip() for s in sys.argv[1].split(",") if s.strip()]))' "$1"; }
+
+kc config credentials --server http://localhost:8080 --realm master \
+  --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD" >/dev/null
+
+# --- client scope nexus:read -------------------------------------------------
+scope_id=$(kc get client-scopes -r "$REALM" --fields id,name |
+  python3 -c 'import json,sys; print(next((s["id"] for s in json.load(sys.stdin) if s["name"]==sys.argv[1]), ""))' "$SCOPE")
+scope_json=$(python3 -c 'import json,sys; print(json.dumps({
+  "name": sys.argv[1], "protocol": "openid-connect",
+  "description": "Read access to your own Nexus data for connected AI clients",
+  "attributes": {"display.on.consent.screen": "true", "consent.screen.text": "Read your Nexus data",
+                 "include.in.token.scope": "true"}}))' "$SCOPE")
+if [ -z "$scope_id" ]; then
+  echo "$scope_json" | kc create client-scopes -r "$REALM" -f - >/dev/null
+  scope_id=$(kc get client-scopes -r "$REALM" --fields id,name |
+    python3 -c 'import json,sys; print(next(s["id"] for s in json.load(sys.stdin) if s["name"]==sys.argv[1]))' "$SCOPE")
+  log "client scope $SCOPE created"
+else
+  echo "$scope_json" | kc update "client-scopes/$scope_id" -r "$REALM" -f - >/dev/null
+  log "client scope $SCOPE updated"
+fi
+# Optional for new clients (CIMD clients may request it), never a default.
+kc delete "default-default-client-scopes/$scope_id" -r "$REALM" >/dev/null 2>&1 || true
+kc update "default-optional-client-scopes/$scope_id" -r "$REALM" >/dev/null
+
+# --- sessions ----------------------------------------------------------------
+kc update "realms/$REALM" \
+  -s offlineSessionMaxLifespanEnabled=true \
+  -s "offlineSessionMaxLifespan=$OFFLINE_MAX_SECONDS" \
+  -s "offlineSessionIdleTimeout=$OFFLINE_MAX_SECONDS" \
+  -s revokeRefreshToken=true \
+  -s refreshTokenMaxReuse=0
+log "offline sessions capped at 30 days, refresh tokens rotate"
+
+# --- client policy for CIMD clients --------------------------------------------
+domains=$(json_list "$TRUSTED_DOMAINS")
+schemes='["https"]'
+[ "$ALLOW_HTTP" = true ] && schemes='["https","http"]'
+
+kc get "client-policies/profiles" -r "$REALM" | python3 -c '
+import json, sys
+current = json.load(sys.stdin)
+name, domains, resource, allow_http = sys.argv[1], json.loads(sys.argv[2]), sys.argv[3], sys.argv[4] == "true"
+profile = {"name": name, "description": "AI clients of nexus-mcp (Client ID Metadata Documents)", "executors": [
+  {"executor": "client-id-metadata-document", "configuration": {
+    "cimd-allow-permitted-domains": domains,
+    "cimd-allow-http-scheme": allow_http,
+    "cimd-restrict-same-domain": False,
+    "cimd-resource-indicator-allow-list": [resource],
+    "only-allow-confidential-client": False,
+    "accept-public-client-with-confidential-client-only-grant": True}},
+  {"executor": "pkce-enforcer", "configuration": {"auto-configure": True}},
+  {"executor": "consent-required", "configuration": {"auto-configure": True}}]}
+profiles = [p for p in current.get("profiles", []) if p.get("name") != name] + [profile]
+print(json.dumps({"profiles": profiles}))
+' "$PROFILE" "$domains" "$MCP_CANONICAL_URI" "$ALLOW_HTTP" | kc update "client-policies/profiles" -r "$REALM" -f - >/dev/null
+
+kc get "client-policies/policies" -r "$REALM" | python3 -c '
+import json, sys
+current = json.load(sys.stdin)
+name, profile, domains, schemes = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]), json.loads(sys.argv[4])
+policy = {"name": name, "description": "Authorization requests whose client_id is a metadata document URL on a trusted domain",
+  "enabled": True,
+  "conditions": [{"condition": "client-id-uri", "configuration": {
+    "is-negative-logic": False, "client-id-uri-scheme": schemes, "client-id-uri-allow-permitted-domains": domains}}],
+  "profiles": [profile]}
+policies = [p for p in current.get("policies", []) if p.get("name") != name] + [policy]
+print(json.dumps({"policies": policies}))
+' "$POLICY" "$PROFILE" "$domains" "$schemes" | kc update "client-policies/policies" -r "$REALM" -f - >/dev/null
+log "client policy $POLICY: trusted domains $TRUSTED_DOMAINS, http allowed: $ALLOW_HTTP"
+
+# --- nexus-mcp's own confidential client -------------------------------------------
+client_id=$(kc get clients -r "$REALM" -q "clientId=$MCP_CANONICAL_URI" --fields id |
+  python3 -c 'import json,sys; c=json.load(sys.stdin); print(c[0]["id"] if c else "")')
+client_json=$(python3 -c 'import json,sys; print(json.dumps({
+  "clientId": sys.argv[1], "name": "nexus-mcp (AI connector)",
+  "description": "Resource server for AI clients; exchanges their tokens for calls to the Nexus services",
+  "protocol": "openid-connect", "publicClient": False, "clientAuthenticatorType": "client-secret",
+  "standardFlowEnabled": False, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False,
+  "serviceAccountsEnabled": False, "fullScopeAllowed": False,
+  "attributes": {"standard.token.exchange.enabled": "true"}}))' "$MCP_CANONICAL_URI")
+if [ -z "$client_id" ]; then
+  echo "$client_json" | kc create clients -r "$REALM" -f - >/dev/null
+  client_id=$(kc get clients -r "$REALM" -q "clientId=$MCP_CANONICAL_URI" --fields id |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
+  log "client $MCP_CANONICAL_URI created; its secret goes into nexus-mcp's .env (MCP_CLIENT_SECRET):"
+  kc get "clients/$client_id/client-secret" -r "$REALM" | python3 -c 'import json,sys; print("  " + json.load(sys.stdin)["value"])'
+else
+  echo "$client_json" | kc update "clients/$client_id" -r "$REALM" -f - >/dev/null
+  log "client $MCP_CANONICAL_URI updated (secret unchanged)"
+fi
+
+log "done"

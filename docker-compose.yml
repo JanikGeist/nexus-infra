@@ -15,6 +15,7 @@ services:
       NEXUS_KEYCLOAK_DOMAIN: ${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}
       NEXUS_LOGIN_DOMAIN: ${NEXUS_LOGIN_DOMAIN:-}
       NEXUS_NTFY_DOMAIN: ${NEXUS_NTFY_DOMAIN:-}
+      NEXUS_MCP_DOMAIN: ${NEXUS_MCP_DOMAIN:-}
       NEXUS_CERT_RESOLVER: ${NEXUS_CERT_RESOLVER:-}
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
@@ -76,6 +77,7 @@ services:
       NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
       NEXUS_FILES_DB_PW: ${NEXUS_FILES_DB_PW:-nexus_files_pw}
       NEXUS_MEALS_DB_PW: ${NEXUS_MEALS_DB_PW:-nexus_meals_pw}
+      NEXUS_MCP_DB_PW: ${NEXUS_MCP_DB_PW:-nexus_mcp_pw}
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
@@ -105,7 +107,10 @@ services:
     image: quay.io/keycloak/keycloak:26.8.0
     container_name: keycloak
     restart: unless-stopped
-    command: ["start-dev", "--import-realm", "--proxy-headers=xforwarded", "--hostname-strict=false"]
+    # cimd + resource-indicators: AI clients register via a Client ID Metadata
+    # Document and get tokens audienced to the MCP endpoint (nexus-mcp). Both
+    # are experimental in 26.8 — re-test the AI connector on every Keycloak bump.
+    command: ["start-dev", "--import-realm", "--proxy-headers=xforwarded", "--hostname-strict=false", "--features=cimd,resource-indicators"]
     environment:
       # Only used to create the master admin on an empty database; an existing
       # admin user in the DB is left untouched. The .env names predate Keycloak 26.
@@ -186,14 +191,55 @@ services:
       OAUTH2_PROXY_BACKEND_LOGOUT_URL: "${OAUTH2_PROXY_OIDC_ISSUER_URL:-http://keycloak.localhost/realms/nexus}/protocol/openid-connect/logout?id_token_hint={id_token}"
       # Forward-auth only — no upstream to proxy; /oauth2/auth is the endpoint Traefik calls.
       OAUTH2_PROXY_UPSTREAMS: static://202
+      # Sessions live in Redis; the cookie only carries the session ticket.
+      # Needed for Keycloak's refresh-token rotation (realm-wide, for the AI
+      # connector): the Redis store locks a session while it is refreshed, so
+      # parallel requests after COOKIE_REFRESH don't redeem the same refresh
+      # token twice. The cookie store can't lock and gets logged out instead.
+      OAUTH2_PROXY_SESSION_STORE_TYPE: redis
+      OAUTH2_PROXY_REDIS_CONNECTION_URL: redis://redis:6379
+      OAUTH2_PROXY_REDIS_PASSWORD: ${OAUTH2_PROXY_REDIS_PASSWORD:?set a random OAUTH2_PROXY_REDIS_PASSWORD in .env}
     extra_hosts:
       # Resolve the public Keycloak hostname via the host's Traefik so OIDC
       # discovery sees the same issuer the browser does.
       - "${NEXUS_KEYCLOAK_DOMAIN:-keycloak.localhost}:host-gateway"
     depends_on:
       - keycloak
+      - redis
     networks:
       - nexus-net
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+
+  # oauth2-proxy's session store (see OAUTH2_PROXY_SESSION_STORE_TYPE). Append-only
+  # file on, so a restart doesn't log every user out. Not published; password
+  # from .env. Sessions expire on their own (COOKIE_EXPIRE), so no eviction.
+  redis:
+    image: redis:8.8.3-alpine
+    container_name: redis
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --appendfsync everysec --save "" --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${OAUTH2_PROXY_REDIS_PASSWORD:?set a random OAUTH2_PROXY_REDIS_PASSWORD in .env}
+    volumes:
+      - redis-data:/data
+    networks:
+      - nexus-net
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     logging:
       options:
         max-size: "20m"
@@ -371,6 +417,7 @@ services:
       RABBITMQ_MEALS_PASSWORD: ${RABBITMQ_MEALS_PASSWORD:-}
       RABBITMQ_REALTIME_PASSWORD: ${RABBITMQ_REALTIME_PASSWORD:-}
       RABBITMQ_VACATIONS_PASSWORD: ${RABBITMQ_VACATIONS_PASSWORD:-}
+      RABBITMQ_MCP_PASSWORD: ${RABBITMQ_MCP_PASSWORD:-}
     volumes:
       - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-nexus.conf:ro
       - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
@@ -406,3 +453,4 @@ volumes:
   grafana-data:
   ntfy-cache:
   rabbitmq-data:
+  redis-data:

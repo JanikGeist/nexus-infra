@@ -34,5 +34,9 @@ CREATE DATABASE IF NOT EXISTS \`nexus_meals\`;
 CREATE USER IF NOT EXISTS 'nexus_meals_user'@'%' IDENTIFIED BY '${NEXUS_MEALS_DB_PW:-nexus_meals_pw}';
 GRANT ALL PRIVILEGES ON \`nexus_meals\`.* TO 'nexus_meals_user'@'%';
 
+CREATE DATABASE IF NOT EXISTS \`nexus_mcp\`;
+CREATE USER IF NOT EXISTS 'nexus_mcp_user'@'%' IDENTIFIED BY '${NEXUS_MCP_DB_PW:-nexus_mcp_pw}';
+GRANT ALL PRIVILEGES ON \`nexus_mcp\`.* TO 'nexus_mcp_user'@'%';
+
 FLUSH PRIVILEGES;
 EOSQL

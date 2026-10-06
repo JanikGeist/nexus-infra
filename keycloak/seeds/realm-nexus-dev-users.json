@@ -9,7 +9,7 @@
       "firstName": "Nexus",
       "lastName": "Admin",
       "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
-      "realmRoles": ["ROLE_ADMIN", "ROLE_USER"]
+      "realmRoles": ["default-roles-nexus", "ROLE_ADMIN", "ROLE_USER"]
     },
     {
       "username": "user",
@@ -19,7 +19,7 @@
       "firstName": "Nexus",
       "lastName": "User",
       "credentials": [{ "type": "password", "value": "user", "temporary": false }],
-      "realmRoles": ["ROLE_USER"]
+      "realmRoles": ["default-roles-nexus", "ROLE_USER"]
     }
   ]
 }

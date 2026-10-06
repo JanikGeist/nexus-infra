@@ -8,6 +8,7 @@
 {{ $haUpstream := or (env "NEXUS_HA_UPSTREAM") "http://tailscale-pending:8123" }}
 {{ $loginDomain := or (env "NEXUS_LOGIN_DOMAIN") (printf "login.%s" $domain) }}
 {{ $ntfyDomain := or (env "NEXUS_NTFY_DOMAIN") (printf "ntfy.%s" $domain) }}
+{{ $mcpDomain := or (env "NEXUS_MCP_DOMAIN") (printf "mcp.%s" $domain) }}
 
 http:
   routers:
@@ -347,6 +348,21 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # nexus-mcp — the AI connector (MCP server for Claude). Deliberately NOT
+    # behind oauth2-auth: AI clients authenticate with OAuth bearer tokens that
+    # nexus-mcp validates itself (aud = https://<mcpDomain>/mcp). Only the MCP
+    # endpoint, its protected-resource metadata and /health are routed; every
+    # other path on this host is 404. strip-user-headers stays: nexus-mcp never
+    # trusts X-Auth-Request-* anyway.
+    mcp:
+      rule: "Host(`{{ $mcpDomain }}`) && (Path(`/mcp`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/health`))"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, hsts]
+      priority: 50
+      service: mcp{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # Frontend — catch-all at root, no auth (public pages + SPA)
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
@@ -411,6 +427,14 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-meals:3000"
+    mcp:
+      loadBalancer:
+        servers:
+          - url: "http://nexus-mcp:3000"
+        # Tool results are plain JSON, but the MCP SDK upgrades a response to
+        # SSE when a tool reports progress before its result.
+        responseForwarding:
+          flushInterval: "100ms"
     realtime:
       loadBalancer:
         servers:
