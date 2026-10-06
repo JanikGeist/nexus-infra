@@ -112,7 +112,8 @@ services:
     # are experimental in 26.8 — re-test the AI connector on every Keycloak bump.
     #
     # Dev URL: Keycloak's public URL (issuer, login page) is fixed to
-    # http://localhost:8180, published below. OAuth clients only accept plain
+    # http://localhost:8180, published in docker-compose.override.yml (dev
+    # only). OAuth clients only accept plain
     # http for exactly localhost / 127.0.0.1 (Claude Code refuses
     # keycloak.localhost), so dev logins and AI clients go there. Back-channel
     # URLs (token, certs, logout) follow the request host, so containers call
@@ -139,9 +140,6 @@ services:
       # Custom "nexus" login theme (matches nexus-frontend). start-dev disables
       # theme caching, so edits to the CSS are picked up on browser refresh.
       - ./keycloak/themes:/opt/keycloak/themes:ro
-    # Dev only (prod resets ports): the public Keycloak URL, see command.
-    ports:
-      - "127.0.0.1:8180:8080"
     depends_on:
       mysql:
         condition: service_healthy
