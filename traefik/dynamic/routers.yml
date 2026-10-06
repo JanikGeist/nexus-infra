@@ -384,6 +384,28 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # nexus-mcp's Connected AI page API (TKT-75) on the MAIN domain: the
+    # browser session only (cookie oauth2-auth, never a bearer router, never
+    # mcp.<domain>). nexus-mcp also refuses any Authorization header and checks
+    # Origin on changes. /api/mcp/health is public like every service's.
+    mcp-page-health:
+      rule: "Host(`{{ $domain }}`) && Path(`/api/mcp/health`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-api-service, hsts]
+      priority: 150
+      service: mcp{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
+    api-mcp:
+      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/mcp`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      priority: 145
+      service: mcp{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     # nexus-mcp — the AI connector (MCP server for Claude). Deliberately NOT
     # behind oauth2-auth: AI clients authenticate with OAuth bearer tokens that
     # nexus-mcp validates itself (aud = https://<mcpDomain>/mcp). Only the MCP

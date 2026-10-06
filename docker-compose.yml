@@ -110,7 +110,15 @@ services:
     # cimd + resource-indicators: AI clients register via a Client ID Metadata
     # Document and get tokens audienced to the MCP endpoint (nexus-mcp). Both
     # are experimental in 26.8 — re-test the AI connector on every Keycloak bump.
-    command: ["start-dev", "--import-realm", "--proxy-headers=xforwarded", "--hostname-strict=false", "--features=cimd,resource-indicators"]
+    #
+    # Dev URL: Keycloak's public URL (issuer, login page) is fixed to
+    # http://localhost:8180, published below. OAuth clients only accept plain
+    # http for exactly localhost / 127.0.0.1 (Claude Code refuses
+    # keycloak.localhost), so dev logins and AI clients go there. Back-channel
+    # URLs (token, certs, logout) follow the request host, so containers call
+    # http://keycloak:8080 directly and still get tokens with the same issuer.
+    # Prod replaces this command (docker-compose.prod.yml).
+    command: ["start-dev", "--import-realm", "--proxy-headers=xforwarded", "--hostname=${KEYCLOAK_DEV_URL:-http://localhost:8180}", "--hostname-backchannel-dynamic=true", "--features=cimd,resource-indicators"]
     environment:
       # Only used to create the master admin on an empty database; an existing
       # admin user in the DB is left untouched. The .env names predate Keycloak 26.
@@ -131,6 +139,9 @@ services:
       # Custom "nexus" login theme (matches nexus-frontend). start-dev disables
       # theme caching, so edits to the CSS are picked up on browser refresh.
       - ./keycloak/themes:/opt/keycloak/themes:ro
+    # Dev only (prod resets ports): the public Keycloak URL, see command.
+    ports:
+      - "127.0.0.1:8180:8080"
     depends_on:
       mysql:
         condition: service_healthy

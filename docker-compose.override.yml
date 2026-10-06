@@ -1,0 +1,27 @@
+# Dev-only overrides, loaded automatically by a plain `docker compose up` (the
+# VPS always passes -f docker-compose.yml -f docker-compose.prod.yml, which
+# skips this file).
+#
+# Dev Keycloak's public URL is http://localhost:8180 (see the keycloak command
+# in docker-compose.yml). Inside a container localhost is the container itself,
+# so the oauth2-proxies skip OIDC discovery: the browser is sent to the public
+# login URL, everything server-side goes to keycloak:8080, and the issuer is
+# only used to check the tokens' iss.
+x-dev-keycloak: &dev-keycloak
+  OAUTH2_PROXY_OIDC_ISSUER_URL: http://localhost:8180/realms/nexus
+  OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+  OAUTH2_PROXY_LOGIN_URL: http://localhost:8180/realms/nexus/protocol/openid-connect/auth
+  OAUTH2_PROXY_REDEEM_URL: http://keycloak:8080/realms/nexus/protocol/openid-connect/token
+  OAUTH2_PROXY_OIDC_JWKS_URL: http://keycloak:8080/realms/nexus/protocol/openid-connect/certs
+  OAUTH2_PROXY_PROFILE_URL: http://keycloak:8080/realms/nexus/protocol/openid-connect/userinfo
+  OAUTH2_PROXY_VALIDATE_URL: http://keycloak:8080/realms/nexus/protocol/openid-connect/userinfo
+
+services:
+  oauth2-proxy:
+    environment:
+      <<: *dev-keycloak
+      OAUTH2_PROXY_BACKEND_LOGOUT_URL: "http://keycloak:8080/realms/nexus/protocol/openid-connect/logout?id_token_hint={id_token}"
+
+  oauth2-proxy-bearer:
+    environment:
+      <<: *dev-keycloak
