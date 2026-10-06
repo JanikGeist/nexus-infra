@@ -4,8 +4,13 @@
 # realm is edited in place (never re-imported), so this script, not
 # realm-nexus.json, is the source of truth for everything below.
 #
-#   - client scope `nexus:read` ("Read your Nexus data"): optional, never a realm
-#     default, so it never lands in oauth2-proxy / Home Assistant tokens
+#   - client scopes `nexus:read` ("Read your Nexus data") and one `<source>:write`
+#     per tool source, e.g. `todos:write` ("Create and change your todos"):
+#     optional, never realm defaults, so they never land in oauth2-proxy / Home
+#     Assistant tokens. Clients ask for a write scope only when a write tool
+#     answers with a scope challenge (step-up, TKT-72). Keycloak stores a CIMD
+#     client on first use with the optional scopes of that moment, so a new
+#     scope is also added to every CIMD client registered before it
 #   - client policy `mcp-cimd-clients`: AI clients identify themselves with a
 #     Client ID Metadata Document (CIMD) URL on a trusted domain; PKCE S256 and
 #     consent are enforced, and the only resource they may ask for is the MCP
@@ -31,7 +36,12 @@
 set -euo pipefail
 
 REALM=nexus
-SCOPE=nexus:read
+# name|consent text|description. GET tools need nexus:read, writes <source>:write
+# (source = its name in nexus-mcp's MCP_SPEC_SOURCES); a new source adds a line.
+MCP_SCOPES=(
+  "nexus:read|Read your Nexus data|Read access to your own Nexus data for connected AI clients"
+  "todos:write|Create and change your todos|Lets connected AI clients create, change and complete your todos"
+)
 PROFILE=mcp-cimd
 POLICY=mcp-cimd-clients
 OFFLINE_MAX_SECONDS=$((30 * 24 * 3600))
@@ -48,26 +58,32 @@ json_list() { python3 -c 'import json,sys; print(json.dumps([s.strip() for s in 
 kc config credentials --server http://localhost:8080 --realm master \
   --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD" >/dev/null
 
-# --- client scope nexus:read -------------------------------------------------
-scope_id=$(kc get client-scopes -r "$REALM" --fields id,name |
-  python3 -c 'import json,sys; print(next((s["id"] for s in json.load(sys.stdin) if s["name"]==sys.argv[1]), ""))' "$SCOPE")
-scope_json=$(python3 -c 'import json,sys; print(json.dumps({
-  "name": sys.argv[1], "protocol": "openid-connect",
-  "description": "Read access to your own Nexus data for connected AI clients",
-  "attributes": {"display.on.consent.screen": "true", "consent.screen.text": "Read your Nexus data",
-                 "include.in.token.scope": "true"}}))' "$SCOPE")
-if [ -z "$scope_id" ]; then
-  echo "$scope_json" | kc create client-scopes -r "$REALM" -f - >/dev/null
-  scope_id=$(kc get client-scopes -r "$REALM" --fields id,name |
-    python3 -c 'import json,sys; print(next(s["id"] for s in json.load(sys.stdin) if s["name"]==sys.argv[1]))' "$SCOPE")
-  log "client scope $SCOPE created"
-else
-  echo "$scope_json" | kc update "client-scopes/$scope_id" -r "$REALM" -f - >/dev/null
-  log "client scope $SCOPE updated"
-fi
-# Optional for new clients (CIMD clients may request it), never a default.
-kc delete "default-default-client-scopes/$scope_id" -r "$REALM" >/dev/null 2>&1 || true
-kc update "default-optional-client-scopes/$scope_id" -r "$REALM" >/dev/null
+# --- client scopes for AI clients ----------------------------------------------
+scope_id_of() {
+  kc get client-scopes -r "$REALM" --fields id,name |
+    python3 -c 'import json,sys; print(next((s["id"] for s in json.load(sys.stdin) if s["name"]==sys.argv[1]), ""))' "$1"
+}
+mcp_scope_ids=()
+for entry in "${MCP_SCOPES[@]}"; do
+  IFS='|' read -r name consent description <<<"$entry"
+  id=$(scope_id_of "$name")
+  scope_json=$(python3 -c 'import json,sys; print(json.dumps({
+    "name": sys.argv[1], "protocol": "openid-connect", "description": sys.argv[3],
+    "attributes": {"display.on.consent.screen": "true", "consent.screen.text": sys.argv[2],
+                   "include.in.token.scope": "true"}}))' "$name" "$consent" "$description")
+  if [ -z "$id" ]; then
+    echo "$scope_json" | kc create client-scopes -r "$REALM" -f - >/dev/null
+    id=$(scope_id_of "$name")
+    log "client scope $name created"
+  else
+    echo "$scope_json" | kc update "client-scopes/$id" -r "$REALM" -f - >/dev/null
+    log "client scope $name updated"
+  fi
+  # Optional for new clients (CIMD clients may request it), never a default.
+  kc delete "default-default-client-scopes/$id" -r "$REALM" >/dev/null 2>&1 || true
+  kc update "default-optional-client-scopes/$id" -r "$REALM" >/dev/null
+  mcp_scope_ids+=("$id")
+done
 
 # --- sessions ----------------------------------------------------------------
 kc update "realms/$REALM" \
@@ -162,15 +178,39 @@ JSON
 fi
 
 # nexus-mcp's client: the audience scope and the identity scopes by default,
-# nexus:read as the scope tool calls request, ROLE_USER as the only role.
+# the AI scopes as the ones tool calls request, ROLE_USER as the only role.
 for default_scope in nexus-api-audience basic profile email roles; do
   id=$(kc get client-scopes -r "$REALM" --fields id,name |
     python3 -c 'import json,sys; print(next(s["id"] for s in json.load(sys.stdin) if s["name"]==sys.argv[1]))' "$default_scope")
   kc update "clients/$client_id/default-client-scopes/$id" -r "$REALM" >/dev/null
 done
-kc update "clients/$client_id/optional-client-scopes/$scope_id" -r "$REALM" >/dev/null
+for id in "${mcp_scope_ids[@]}"; do
+  kc update "clients/$client_id/optional-client-scopes/$id" -r "$REALM" >/dev/null
+done
 kc get "roles/ROLE_USER" -r "$REALM" --fields id,name | python3 -c 'import json,sys; print(json.dumps([json.load(sys.stdin)]))' |
   kc create "clients/$client_id/scope-mappings/realm" -r "$REALM" -f - >/dev/null
-log "token exchange: audience nexus-api, scope $SCOPE, role ROLE_USER only"
+scope_names="${MCP_SCOPES[*]%%|*}"
+log "token exchange: audience nexus-api, scopes ${scope_names// /, }, role ROLE_USER only"
+
+# --- AI clients registered before a scope existed --------------------------------
+# A CIMD client is persisted as an ordinary client whose clientId is its metadata
+# URL; it keeps the optional scopes the realm had when it first signed in.
+kc get clients -r "$REALM" --fields id,clientId | python3 -c '
+import json, sys
+from urllib.parse import urlsplit
+domains, own = json.loads(sys.argv[1]), sys.argv[2]
+def trusted(host):
+    return any(host == d or (d.startswith("*.") and host.endswith(d[1:])) for d in domains)
+for c in json.load(sys.stdin):
+    url = urlsplit(c["clientId"])
+    if c["clientId"] != own and url.scheme in ("http", "https") and trusted(url.hostname or ""):
+        print(c["id"], c["clientId"])
+' "$domains" "$MCP_CANONICAL_URI" | while read -r cimd_id cimd_client; do
+  for id in "${mcp_scope_ids[@]}"; do
+    # </dev/null: kc runs `docker exec -i`, which would swallow the loop's input
+    kc update "clients/$cimd_id/optional-client-scopes/$id" -r "$REALM" >/dev/null </dev/null
+  done
+  log "AI client $cimd_client: optional scopes ${scope_names// /, }"
+done
 
 log "done"
