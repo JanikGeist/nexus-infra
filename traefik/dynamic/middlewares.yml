@@ -49,6 +49,17 @@ http:
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
 
+    # Edge check for AI tool calls (TKT-78), runs after oauth2-auth-bearer on the
+    # *-bearer routers only: the exchanged token may reach only operations a
+    # service opted in with @McpTool, with the scope they need, issued to
+    # nexus-mcp's client; ambiguous paths and /admin are refused. Fails closed
+    # (mcp-gate down or its route map not loaded = AI calls get 403/5xx; cookie
+    # traffic never passes here). Only status codes matter, no headers copied.
+    mcp-gate:
+      forwardAuth:
+        address: "http://mcp-gate:3000/verify"
+        trustForwardHeader: true
+
     # Strips inbound identity headers to prevent spoofing from external clients.
     strip-user-headers:
       headers:
