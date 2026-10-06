@@ -14,6 +14,10 @@ listen-http: ":80"
 
 # Message + auth databases live on the ntfy-cache volume (persisted).
 cache-file: "/var/cache/ntfy/cache.db"
+# Messages stay at most an hour: AI approval pushes carry one-time tokens in
+# their Approve / Deny buttons (dead after 5 minutes anyway), so the cache
+# holds them briefly and is still treated as secret storage.
+cache-duration: "1h"
 auth-file: "/var/cache/ntfy/auth.db"
 
 # Private instance — deny read + write on every topic unless explicitly granted

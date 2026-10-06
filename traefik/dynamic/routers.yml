@@ -397,6 +397,19 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
+    # The ntfy Approve / Deny buttons (TKT-77) POST here from the phone, which
+    # can't carry the SSO cookie, so there is no oauth2-auth: the only
+    # credential is the one-time bearer token nexus-mcp checks for exactly
+    # this approval and decision. Exact path and POST only, above api-mcp.
+    mcp-approval-actions:
+      rule: "Host(`{{ $domain }}`) && Method(`POST`) && PathRegexp(`^/api/mcp/approval-actions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(approve|deny)$`)"
+      entryPoints: [web, websecure]
+      middlewares: [strip-user-headers, approval-action-rate-limit, strip-api-service, hsts]
+      priority: 160
+      service: mcp{{ if $certResolver }}
+      tls:
+        certResolver: {{ $certResolver }}{{ end }}
+
     api-mcp:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/mcp`)"
       entryPoints: [web, websecure]
