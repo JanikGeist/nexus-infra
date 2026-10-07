@@ -5,7 +5,7 @@
 # (auth-default-access: deny-all). nexus-notifications publishes with a service
 # access token; each human subscribes to their own topic from the ntfy app with
 # a read grant. Provision tokens/access with the ntfy CLI — see
-# docs/runbook-ntfy.md.
+# the Notion runbook "ntfy phone push: setup and user onboarding".
 #
 # base-url is supplied via the NTFY_BASE_URL env var in docker-compose.yml
 # (mirrors how Grafana's root URL is set), so this file stays domain-agnostic.
