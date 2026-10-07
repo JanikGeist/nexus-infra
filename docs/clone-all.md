@@ -1,9 +1,12 @@
 # Cloning Nexus repos as siblings
 
-# choose a parent folder
-mkdir -p ~/code/nexus && cd ~/code/nexus
+All repos are cloned next to the workspace repo `nexus-workspace`, which holds the clone script:
 
-# clone all repos as siblings
-./clone-all.sh
+```bash
+git clone https://github.com/JanikGeist/nexus-workspace.git NexusOfConstructs
+cd NexusOfConstructs
+./scaffolds/scripts/clone-all.sh
+```
 
-Script can be found in Nexus Infra //TODO Add script and link here
+The script clones missing repos and fast-forwards existing ones that are on their default branch
+with a clean tree, so it is safe to re-run. The list of active repos is in the script itself.
