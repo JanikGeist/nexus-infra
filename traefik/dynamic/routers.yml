@@ -28,9 +28,11 @@ http:
     # nexus-net), never reachable from the internet (TKT-117). Above every API
     # router, cookie and bearer (200): any /api/<svc>/internal path gets a 404
     # from internal-deny and never reaches the service. Case-insensitive because
-    # Express routes are; repeated slashes are covered too.
+    # Express routes are; repeated slashes are covered too. PathRegexp sees %2F
+    # still encoded (allowEncodedSlash is on for the Nuxt dev server) while the
+    # service sees it decoded, so %2F counts as a slash here.
     internal-deny:
-      rule: "Host(`{{ $domain }}`) && PathRegexp(`(?i)^/api/[^/]+/+internal(/|$)`)"
+      rule: "Host(`{{ $domain }}`) && PathRegexp(`(?i)^/api/[^/]+(/|%2f)+internal(/|%2f|$)`)"
       entryPoints: [web, websecure]
       middlewares: [internal-deny, hsts]
       priority: 1000
