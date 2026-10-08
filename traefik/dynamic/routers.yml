@@ -61,15 +61,6 @@ http:
       tls:
         certResolver: {{ $certResolver }}{{ end }}
 
-    api-whoami:
-      rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/whoami`)"
-      entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
-      priority: 120
-      service: whoami{{ if $certResolver }}
-      tls:
-        certResolver: {{ $certResolver }}{{ end }}
-
     # Files service — public health check (no auth)
     files-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/files/health`)"
@@ -462,8 +453,12 @@ http:
     # Keycloak — the OIDC identity provider. Browser-facing for login UI;
     # also the canonical issuer for OIDC clients (oauth2-proxy, Home Assistant, …).
     # Production: set NEXUS_KEYCLOAK_DOMAIN=auth.<your-domain>.
+    # Only realm endpoints (login, OIDC, account console) and theme resources are
+    # public (TKT-118): /admin and the master realm (where admins sign in) answer
+    # 404 here. The admin console is reached over Tailscale only (tailscale serve
+    # in docker-compose.prod.yml, Keycloak --hostname-admin).
     keycloak-public:
-      rule: "Host(`{{ $kcDomain }}`)"
+      rule: "Host(`{{ $kcDomain }}`) && (PathPrefix(`/realms/`) || PathPrefix(`/resources/`)) && !PathRegexp(`(?i)^/realms/+master(/|%2f|$)`)"
       entryPoints: [web, websecure]
       service: keycloak{{ if $certResolver }}
       tls:
@@ -483,10 +478,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://nexus-user-web:80"
-    whoami:
-      loadBalancer:
-        servers:
-          - url: "http://whoami:80"
     files:
       loadBalancer:
         servers:
@@ -550,7 +541,9 @@ http:
     grafana:
       loadBalancer:
         servers:
-          - url: "http://grafana:3000"
+          # Over grafana-edge, so Grafana sees Traefik's address there, the only
+          # one GF_AUTH_PROXY_WHITELIST accepts (TKT-118).
+          - url: "http://grafana.edge:3000"
     rabbitmq:
       loadBalancer:
         servers:

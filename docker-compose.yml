@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     networks:
       - nexus-net
+      - grafana-edge
     ports:
       - "80:80"
       - "443:443"
@@ -301,18 +302,6 @@ services:
           memory: 128m
           cpus: "0.25"
 
-  whoami:
-    image: traefik/whoami
-    networks:
-      - nexus-net
-    labels:
-      - "traefik.enable=false"
-    deploy:
-      resources:
-        limits:
-          memory: 32m
-          cpus: "0.1"
-
   loki:
     image: grafana/loki:3.4.2
     container_name: loki
@@ -392,6 +381,10 @@ services:
       GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
       GF_AUTH_PROXY_HEADERS: "Name:X-Auth-Request-Preferred-Username"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      # Only Traefik may set the identity header (TKT-118): it reaches Grafana over
+      # grafana-edge, a network that holds nothing but the two of them. Any other
+      # container on nexus-net that sends X-Auth-Request-Email is refused.
+      GF_AUTH_PROXY_WHITELIST: 10.250.250.0/29
       GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
       # Break-glass local admin (login form disabled above, but this account can
       # still be used by toggling GF_AUTH_DISABLE_LOGIN_FORM=false in an emergency).
@@ -405,7 +398,10 @@ services:
     depends_on:
       - loki
     networks:
-      - nexus-net
+      nexus-net: {}
+      grafana-edge:
+        aliases:
+          - grafana.edge
     logging:
       options:
         max-size: "20m"
@@ -495,6 +491,11 @@ services:
 networks:
   nexus-net:
     external: true
+  # Traefik ↔ Grafana only, so the auth-proxy whitelist can be one fixed subnet.
+  grafana-edge:
+    ipam:
+      config:
+        - subnet: 10.250.250.0/29
 
 volumes:
   mysql-data:
