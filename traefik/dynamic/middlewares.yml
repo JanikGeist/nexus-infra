@@ -83,6 +83,14 @@ http:
         burst: 20
         period: 1m
 
+    # Refuses every request with 404 (internal-deny router, TKT-117): the only
+    # allowed source is TEST-NET-1, which no real client ever has.
+    internal-deny:
+      ipAllowList:
+        sourceRange:
+          - "192.0.2.1/32"
+        rejectStatusCode: 404
+
     strip-api-service:
       stripPrefixRegex:
         regex:
