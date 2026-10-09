@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access
 
 start:
 	docker compose up -d
@@ -35,3 +35,9 @@ rabbitmq-users:
 # MCP_* and KEYCLOAK_ADMIN* from .env. Needs the cimd + resource-indicators features.
 keycloak-mcp:
 	@set -a && . ./.env && set +a && ./keycloak/scripts/mcp-realm.sh
+
+# Master realm (admin sign-in) onto the Tailscale admin URL (TKT-118). Idempotent;
+# run after a deploy that changes NEXUS_KEYCLOAK_ADMIN_URL. Reads KEYCLOAK_ADMIN*
+# and NEXUS_KEYCLOAK_ADMIN_URL from .env; unset clears it (dev).
+keycloak-admin-access:
+	@set -a && . ./.env && set +a && ./keycloak/scripts/admin-access.sh
