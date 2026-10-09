@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access check-default-secrets
 
 start:
 	docker compose up -d
@@ -41,3 +41,7 @@ keycloak-mcp:
 # and NEXUS_KEYCLOAK_ADMIN_URL from .env; unset clears it (dev).
 keycloak-admin-access:
 	@set -a && . ./.env && set +a && ./keycloak/scripts/admin-access.sh
+
+# Read-only: reports credentials still at a value published in this repo (TKT-119).
+check-default-secrets:
+	@./scripts/check-default-secrets.sh

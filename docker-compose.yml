@@ -75,10 +75,18 @@ services:
       KEYCLOAK_DB: ${KEYCLOAK_DB}
       KEYCLOAK_USER: ${KEYCLOAK_USER}
       KEYCLOAK_PW: ${KEYCLOAK_PW}
-      NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:-nexus_user_pw}
-      NEXUS_FILES_DB_PW: ${NEXUS_FILES_DB_PW:-nexus_files_pw}
-      NEXUS_MEALS_DB_PW: ${NEXUS_MEALS_DB_PW:-nexus_meals_pw}
-      NEXUS_MCP_DB_PW: ${NEXUS_MCP_DB_PW:-nexus_mcp_pw}
+      # Read by mysql/init/init-services.sh on a fresh volume. No defaults: a
+      # missing one stops compose instead of creating that service's database
+      # user with a password from this repo (TKT-119).
+      NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:?set NEXUS_USER_DB_PW in .env}
+      NEXUS_FILES_DB_PW: ${NEXUS_FILES_DB_PW:?set NEXUS_FILES_DB_PW in .env}
+      NEXUS_SHARING_DB_PW: ${NEXUS_SHARING_DB_PW:?set NEXUS_SHARING_DB_PW in .env}
+      NEXUS_NOTIFICATIONS_DB_PW: ${NEXUS_NOTIFICATIONS_DB_PW:?set NEXUS_NOTIFICATIONS_DB_PW in .env}
+      NEXUS_TODOS_DB_PW: ${NEXUS_TODOS_DB_PW:?set NEXUS_TODOS_DB_PW in .env}
+      NEXUS_VACATIONS_DB_PW: ${NEXUS_VACATIONS_DB_PW:?set NEXUS_VACATIONS_DB_PW in .env}
+      NEXUS_REALTIME_DB_PW: ${NEXUS_REALTIME_DB_PW:?set NEXUS_REALTIME_DB_PW in .env}
+      NEXUS_MEALS_DB_PW: ${NEXUS_MEALS_DB_PW:?set NEXUS_MEALS_DB_PW in .env}
+      NEXUS_MCP_DB_PW: ${NEXUS_MCP_DB_PW:?set NEXUS_MCP_DB_PW in .env}
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
@@ -163,7 +171,7 @@ services:
     environment:
       OAUTH2_PROXY_PROVIDER: keycloak-oidc
       OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_PROXY_CLIENT_ID:-oauth2-proxy}
-      OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_PROXY_CLIENT_SECRET:-oauth2-proxy-secret}
+      OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_PROXY_CLIENT_SECRET:?set OAUTH2_PROXY_CLIENT_SECRET in .env (the oauth2-proxy client secret in Keycloak)}
       # Must match the issuer the browser sees — Keycloak derives it from the
       # request host, so this is the public Keycloak URL, not keycloak:8080.
       OAUTH2_PROXY_OIDC_ISSUER_URL: ${OAUTH2_PROXY_OIDC_ISSUER_URL:-http://keycloak.localhost/realms/nexus}
@@ -171,7 +179,8 @@ services:
       OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?generate with openssl rand -base64 32 | tr -- '+/' '-_'}
       OAUTH2_PROXY_COOKIE_DOMAINS: ${OAUTH2_PROXY_COOKIE_DOMAINS:-.nexus.localhost}
       OAUTH2_PROXY_WHITELIST_DOMAINS: ${OAUTH2_PROXY_WHITELIST_DOMAINS:-.nexus.localhost}
-      OAUTH2_PROXY_COOKIE_SECURE: ${OAUTH2_PROXY_COOKIE_SECURE:-false}
+      # Secure unless said otherwise: the dev override turns it off for plain http.
+      OAUTH2_PROXY_COOKIE_SECURE: ${OAUTH2_PROXY_COOKIE_SECURE:-true}
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
       OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
       # Session lifetimes are kept in lockstep with Keycloak (realm-nexus.json).
@@ -389,7 +398,7 @@ services:
       # Break-glass local admin (login form disabled above, but this account can
       # still be used by toggling GF_AUTH_DISABLE_LOGIN_FORM=false in an emergency).
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
     volumes:
@@ -455,16 +464,16 @@ services:
     restart: unless-stopped
     entrypoint: ["/etc/rabbitmq/entrypoint.sh"]
     environment:
-      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:-}
-      RABBITMQ_USER_PASSWORD: ${RABBITMQ_USER_PASSWORD:-}
-      RABBITMQ_FILES_PASSWORD: ${RABBITMQ_FILES_PASSWORD:-}
-      RABBITMQ_SHARING_PASSWORD: ${RABBITMQ_SHARING_PASSWORD:-}
-      RABBITMQ_NOTIFICATIONS_PASSWORD: ${RABBITMQ_NOTIFICATIONS_PASSWORD:-}
-      RABBITMQ_TODOS_PASSWORD: ${RABBITMQ_TODOS_PASSWORD:-}
-      RABBITMQ_MEALS_PASSWORD: ${RABBITMQ_MEALS_PASSWORD:-}
-      RABBITMQ_REALTIME_PASSWORD: ${RABBITMQ_REALTIME_PASSWORD:-}
-      RABBITMQ_VACATIONS_PASSWORD: ${RABBITMQ_VACATIONS_PASSWORD:-}
-      RABBITMQ_MCP_PASSWORD: ${RABBITMQ_MCP_PASSWORD:-}
+      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:?set RABBITMQ_ADMIN_PASSWORD in .env}
+      RABBITMQ_USER_PASSWORD: ${RABBITMQ_USER_PASSWORD:?set RABBITMQ_USER_PASSWORD in .env}
+      RABBITMQ_FILES_PASSWORD: ${RABBITMQ_FILES_PASSWORD:?set RABBITMQ_FILES_PASSWORD in .env}
+      RABBITMQ_SHARING_PASSWORD: ${RABBITMQ_SHARING_PASSWORD:?set RABBITMQ_SHARING_PASSWORD in .env}
+      RABBITMQ_NOTIFICATIONS_PASSWORD: ${RABBITMQ_NOTIFICATIONS_PASSWORD:?set RABBITMQ_NOTIFICATIONS_PASSWORD in .env}
+      RABBITMQ_TODOS_PASSWORD: ${RABBITMQ_TODOS_PASSWORD:?set RABBITMQ_TODOS_PASSWORD in .env}
+      RABBITMQ_MEALS_PASSWORD: ${RABBITMQ_MEALS_PASSWORD:?set RABBITMQ_MEALS_PASSWORD in .env}
+      RABBITMQ_REALTIME_PASSWORD: ${RABBITMQ_REALTIME_PASSWORD:?set RABBITMQ_REALTIME_PASSWORD in .env}
+      RABBITMQ_VACATIONS_PASSWORD: ${RABBITMQ_VACATIONS_PASSWORD:?set RABBITMQ_VACATIONS_PASSWORD in .env}
+      RABBITMQ_MCP_PASSWORD: ${RABBITMQ_MCP_PASSWORD:?set RABBITMQ_MCP_PASSWORD in .env}
     volumes:
       - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-nexus.conf:ro
       - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro

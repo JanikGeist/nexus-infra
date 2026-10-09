@@ -27,6 +27,8 @@ services:
     environment:
       <<: *dev-keycloak
       OAUTH2_PROXY_BACKEND_LOGOUT_URL: "http://keycloak:8080/realms/nexus/protocol/openid-connect/logout?id_token_hint={id_token}"
+      # Dev is plain http, where a Secure cookie is never sent back.
+      OAUTH2_PROXY_COOKIE_SECURE: "false"
 
   oauth2-proxy-bearer:
     environment:
