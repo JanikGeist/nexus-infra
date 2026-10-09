@@ -51,7 +51,9 @@ services:
     command:
       - "start"
       - "--proxy-headers=xforwarded"
-      - "--hostname=${NEXUS_KEYCLOAK_DOMAIN}"
+      # A full URL, not just the host: Keycloak refuses to start with
+      # --hostname-admin unless --hostname is a URL too.
+      - "--hostname=https://${NEXUS_KEYCLOAK_DOMAIN}"
       # Admin console only over Tailscale (TKT-118): auth.<domain> serves no
       # /admin and no master realm; tailscale serve publishes this URL on the
       # tailnet, e.g. https://nexus-vps.<tailnet>.ts.net:8443.
