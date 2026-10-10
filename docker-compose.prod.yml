@@ -79,6 +79,7 @@ services:
     container_name: tailscale
     hostname: nexus-vps
     network_mode: host
+    cap_drop: [ALL]
     cap_add: [NET_ADMIN, NET_RAW]
     security_opt:
       - no-new-privileges:true
