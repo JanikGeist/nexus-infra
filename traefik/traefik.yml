@@ -1,5 +1,8 @@
+# Dev only: the dashboard on the traefik entrypoint (:8080), published on the
+# host's loopback (http://localhost:8080/dashboard/). Prod has no dashboard.
 api:
   dashboard: true
+  insecure: true
 
 entryPoints:
   # Healthcheck only (traefik healthcheck --ping); not published.
@@ -19,10 +22,9 @@ entryPoints:
 ping:
   entryPoint: ping
 
+# File provider only: Traefik has no Docker socket (TKT-126), every route is
+# in dynamic/.
 providers:
-  docker:
-    endpoint: "unix:///var/run/docker.sock"
-    exposedByDefault: false
   file:
     directory: "/etc/traefik/dynamic"
     watch: true

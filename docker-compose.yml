@@ -3,9 +3,10 @@ services:
     image: traefik:3.6.4@sha256:c5bd185c41ba3dbb42cf8a1b9fbdc368bdc96f90c8e598134879935f64e7a7f1
     container_name: traefik
     restart: unless-stopped
-    # Root, as a documented exception: it reads /var/run/docker.sock, which is
-    # root-equivalent anyway (TKT-126 takes the socket away from the edge). No
-    # capabilities: binding 80/443 needs none inside a container.
+    # Non-root and without the Docker socket (TKT-126): routes come from the
+    # file provider only. Binding 80/443 needs no capability, because Docker
+    # lets containers bind ports below 1024 unprivileged.
+    user: "65534:65534"
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -16,12 +17,13 @@ services:
       timeout: 5s
       retries: 3
     networks:
-      - nexus-net
+      - nexus-edge
       - grafana-edge
+      - broker-admin
     ports:
       - "80:80"
       - "443:443"
-      - "127.0.0.1:8080:8080"   # Dashboard — localhost only (SSH tunnel in prod)
+      - "127.0.0.1:8080:8080"   # Dev dashboard (traefik.yml, api.insecure) — localhost only
     environment:
       # Set in .env for production deployment
       NEXUS_DOMAIN: ${NEXUS_DOMAIN:-nexus.localhost}
@@ -33,12 +35,6 @@ services:
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.localhost`)"
-      - "traefik.http.routers.traefik-dashboard.entrypoints=web"
-      - "traefik.http.routers.traefik-dashboard.service=api@internal"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     logging:
@@ -65,8 +61,9 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
       - minio-data:/data
+    # Only nexus-files stores objects.
     networks:
-      - nexus-net
+      - nexus-files-backend
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 10s
@@ -110,10 +107,20 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
-    # Port 3306 is NOT exposed to the host — services connect via Docker network.
+    # Published on the host's loopback only; containers reach it on their app's
+    # backend network (Keycloak on keycloak-db), never on the edge.
     # For local DB access use: docker exec -it mysql mysql -u root -p
     networks:
-      - nexus-net
+      - keycloak-db
+      - nexus-user-backend
+      - nexus-files-backend
+      - nexus-sharing-backend
+      - nexus-notifications-backend
+      - nexus-todos-backend
+      - nexus-realtime-backend
+      - nexus-vacations-backend
+      - nexus-meals-backend
+      - nexus-mcp-backend
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 5s
@@ -182,8 +189,12 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    # nexus-user's app container is only on its backend network and calls the
+    # admin API and the JWKS there.
     networks:
-      - nexus-net
+      - nexus-edge
+      - keycloak-db
+      - nexus-user-backend
     logging:
       options:
         max-size: "50m"
@@ -263,7 +274,8 @@ services:
       - keycloak
       - redis
     networks:
-      - nexus-net
+      - nexus-edge
+      - sessions
     logging:
       options:
         max-size: "20m"
@@ -313,7 +325,7 @@ services:
     depends_on:
       - keycloak
     networks:
-      - nexus-net
+      - nexus-edge
     logging:
       options:
         max-size: "20m"
@@ -343,8 +355,9 @@ services:
       REDIS_PASSWORD: ${OAUTH2_PROXY_REDIS_PASSWORD:?set a random OAUTH2_PROXY_REDIS_PASSWORD in .env}
     volumes:
       - redis-data:/data
+    # Only oauth2-proxy uses it.
     networks:
-      - nexus-net
+      - sessions
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 15s
@@ -372,7 +385,7 @@ services:
       - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
       - loki-data:/loki
     networks:
-      - nexus-net
+      - logs
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3100/ready"]
       interval: 10s
@@ -388,17 +401,16 @@ services:
           memory: 256m
           cpus: "0.5"
 
-  # Grafana Alloy — scrapes every container's stdout via the Docker socket
-  # (read-only) and ships to Loki. Promtail's supported successor.
+  # Grafana Alloy — scrapes every container's stdout through docker-api-proxy
+  # and ships to Loki. Promtail's supported successor.
   alloy:
     image: grafana/alloy:v1.7.5@sha256:b92703c13c32c20d629ffd89f40287ed385c12a335a7c9f31c720a5f912f9d6f
     container_name: alloy
     restart: unless-stopped
-    # Root, as a documented exception: it reads container logs through
-    # /var/run/docker.sock, which is root-equivalent anyway. DAC_OVERRIDE only
-    # because the image's data directory belongs to its own alloy user (473).
+    # The image's own alloy user, which owns its data directory. No Docker
+    # socket (TKT-126): it reads through docker-api-proxy.
+    user: "473:473"
     cap_drop: [ALL]
-    cap_add: [DAC_OVERRIDE]
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -413,12 +425,13 @@ services:
       - /etc/alloy/config.alloy
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
     depends_on:
       - loki
+      - docker-api-proxy
     networks:
-      - nexus-net
+      - logs
+      - docker-api
     logging:
       options:
         max-size: "20m"
@@ -428,6 +441,46 @@ services:
         limits:
           memory: 128m
           cpus: "0.25"
+
+  # The only container with the Docker socket (TKT-126). Answers Alloy alone,
+  # on its own internal network, and only the read-only calls log collection
+  # needs: list and inspect containers, read their logs, list networks.
+  # Everything else, including every write, is refused (403/405). Runs as
+  # nobody in the socket's group.
+  docker-api-proxy:
+    image: wollomatic/socket-proxy:1.13.1@sha256:3935b709275e4ec35d6ed5a5c4a1f0d01ed31eec5e7234efc3357ecd47689002
+    container_name: docker-api-proxy
+    restart: unless-stopped
+    user: "65534:${DOCKER_SOCKET_GID:?set DOCKER_SOCKET_GID in .env (stat -c %g /var/run/docker.sock)}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    command:
+      - -listenip=0.0.0.0
+      - -allowfrom=alloy
+      - -allowhealthcheck
+      # Anchored by the proxy. networks: discovery labels targets with them.
+      - -allowGET=(/v[0-9.]+)?/(_ping|version|networks|containers/json|containers/[a-zA-Z0-9_.-]+/(json|logs))
+      - -allowHEAD=(/v[0-9.]+)?/_ping
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+    healthcheck:
+      test: ["CMD", "/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+          cpus: "0.1"
 
   # Grafana — log display (Explore + Service Logs dashboard). Sits behind the
   # Traefik oauth2-auth gate; trusts the injected X-Auth-Request-Email header
@@ -464,8 +517,9 @@ services:
       GF_AUTH_PROXY_HEADERS: "Name:X-Auth-Request-Preferred-Username"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       # Only Traefik may set the identity header (TKT-118): it reaches Grafana over
-      # grafana-edge, a network that holds nothing but the two of them. Any other
-      # container on nexus-net that sends X-Auth-Request-Email is refused.
+      # grafana-edge, a network that holds nothing but the two of them. Grafana's
+      # only other network is logs (Loki, Alloy), and anything else that sends
+      # X-Auth-Request-Email is refused.
       GF_AUTH_PROXY_WHITELIST: 10.250.250.0/29
       GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
       # Break-glass local admin (login form disabled above, but this account can
@@ -480,7 +534,7 @@ services:
     depends_on:
       - loki
     networks:
-      nexus-net: {}
+      logs: {}
       grafana-edge:
         aliases:
           - grafana.edge
@@ -514,8 +568,9 @@ services:
     volumes:
       - ./ntfy/server.yml:/etc/ntfy/server.yml:ro
       - ntfy-cache:/var/cache/ntfy
+    # Routed by Traefik; nexus-notifications publishes to it.
     networks:
-      - nexus-net
+      - nexus-edge
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:80/v1/health || exit 1"]
       interval: 10s
@@ -532,8 +587,9 @@ services:
           cpus: "0.25"
 
   # Message broker for service-to-service events and commands (see README
-  # "Messaging"). Internal only: no published ports; services reach it as
-  # rabbitmq:5672 on nexus-net, admins use the UI at /rabbitmq behind SSO.
+  # "Messaging"). Internal only: no published ports; each app reaches it as
+  # rabbitmq:5672 on its backend network, admins use the UI at /rabbitmq
+  # behind SSO (Traefik over broker-admin).
   rabbitmq:
     image: rabbitmq:4.1-management-alpine@sha256:a40e9a1ed1d87d4297e1ce67276af4a25e6e6acaad8206ff01884402e5d4b850
     container_name: rabbitmq
@@ -561,7 +617,16 @@ services:
       - ./rabbitmq/entrypoint.sh:/etc/rabbitmq/entrypoint.sh:ro
       - rabbitmq-data:/var/lib/rabbitmq
     networks:
-      - nexus-net
+      - broker-admin
+      - nexus-user-backend
+      - nexus-files-backend
+      - nexus-sharing-backend
+      - nexus-notifications-backend
+      - nexus-todos-backend
+      - nexus-realtime-backend
+      - nexus-vacations-backend
+      - nexus-meals-backend
+      - nexus-mcp-backend
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 15s
@@ -578,14 +643,49 @@ services:
           memory: 512m
           cpus: "0.5"
 
+# The networks shared with the app repos are external, created by
+# scripts/networks.sh (`make networks`), so no compose project owns them.
+# The rest only connect containers of this file (TKT-126).
 networks:
-  nexus-net:
+  nexus-edge:
+    external: true
+  nexus-user-backend:
+    external: true
+  nexus-files-backend:
+    external: true
+  nexus-sharing-backend:
+    external: true
+  nexus-notifications-backend:
+    external: true
+  nexus-todos-backend:
+    external: true
+  nexus-realtime-backend:
+    external: true
+  nexus-vacations-backend:
+    external: true
+  nexus-meals-backend:
+    external: true
+  nexus-mcp-backend:
     external: true
   # Traefik ↔ Grafana only, so the auth-proxy whitelist can be one fixed subnet.
   grafana-edge:
     ipam:
       config:
         - subnet: 10.250.250.0/29
+  # Traefik ↔ RabbitMQ's management UI.
+  broker-admin:
+    internal: true
+  # Keycloak ↔ MySQL. Not internal: MySQL's loopback port is published through it.
+  keycloak-db:
+  # oauth2-proxy ↔ Redis.
+  sessions:
+    internal: true
+  # Alloy → Loki ← Grafana.
+  logs:
+    internal: true
+  # Alloy → docker-api-proxy.
+  docker-api:
+    internal: true
 
 volumes:
   mysql-data:

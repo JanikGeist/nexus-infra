@@ -34,10 +34,9 @@ certificatesResolvers:
 ping:
   entryPoint: ping
 
+# File provider only: Traefik has no Docker socket (TKT-126), every route is
+# in dynamic/.
 providers:
-  docker:
-    endpoint: "unix:///var/run/docker.sock"
-    exposedByDefault: false
   file:
     directory: "/etc/traefik/dynamic"
     watch: true

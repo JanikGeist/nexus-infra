@@ -32,6 +32,7 @@ jobs:
       packages: read
     with:
       commands: |
+        ./scripts/networks.sh
         ./scripts/volume-owners.sh
         docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans
         docker image prune -f

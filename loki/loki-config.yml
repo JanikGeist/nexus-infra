@@ -1,5 +1,6 @@
-# Loki — single-binary, filesystem storage. Internal only (nexus-net); not
-# exposed to the host. Receives pushes from Alloy, serves queries to Grafana.
+# Loki — single-binary, filesystem storage. Internal only (network logs, with
+# Alloy and Grafana); not exposed to the host. Receives pushes from Alloy,
+# serves queries to Grafana.
 auth_enabled: false
 
 server:

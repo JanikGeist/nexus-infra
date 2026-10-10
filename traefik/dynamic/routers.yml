@@ -25,7 +25,7 @@ http:
         certResolver: {{ $certResolver }}{{ end }}
 
     # /internal/* of every service is service-to-service only (delegation JWT on
-    # nexus-net), never reachable from the internet (TKT-117). Above every API
+    # nexus-edge), never reachable from the internet (TKT-117). Above every API
     # router, cookie and bearer (200): any /api/<svc>/internal path gets a 404
     # from internal-deny and never reaches the service. Case-insensitive because
     # Express routes are; repeated slashes are covered too. PathRegexp sees %2F
