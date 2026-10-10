@@ -1,8 +1,20 @@
 services:
   traefik:
-    image: traefik:3.6.4
+    image: traefik:3.6.4@sha256:c5bd185c41ba3dbb42cf8a1b9fbdc368bdc96f90c8e598134879935f64e7a7f1
     container_name: traefik
     restart: unless-stopped
+    # Root, as a documented exception: it reads /var/run/docker.sock, which is
+    # root-equivalent anyway (TKT-126 takes the socket away from the edge). No
+    # capabilities: binding 80/443 needs none inside a container.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Ping on its own entrypoint (:8082, not published), not on the public ones.
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - nexus-net
       - grafana-edge
@@ -40,9 +52,13 @@ services:
           cpus: "0.5"
 
   minio:
-    image: minio/minio:latest
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
     container_name: minio
     restart: unless-stopped
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
@@ -67,9 +83,13 @@ services:
           cpus: "0.5"
 
   mysql:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:f37951fc3753a6a22d6c7bf6978c5e5fefcf6f31814d98c582524f98eae52b21
     container_name: mysql
     restart: unless-stopped
+    user: "999:999"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       KEYCLOAK_DB: ${KEYCLOAK_DB}
@@ -113,9 +133,19 @@ services:
   keycloak:
     # Pinned to an exact release: the AI connector relies on experimental
     # features (cimd, resource-indicators) that must be re-tested on every bump.
-    image: quay.io/keycloak/keycloak:26.8.0
+    image: quay.io/keycloak/keycloak:26.8.0@sha256:b0f60d489d51c5d113390bdf5461d4c06e6051be026c05549f2e1e10ec352bcc
     container_name: keycloak
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # The image has no curl or wget; bash's /dev/tcp asks the management port.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     # cimd + resource-indicators: AI clients register via a Client ID Metadata
     # Document and get tokens audienced to the MCP endpoint (nexus-mcp). Both
     # are experimental in 26.8 — re-test the AI connector on every Keycloak bump.
@@ -165,9 +195,14 @@ services:
           cpus: "1.0"
 
   oauth2-proxy:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
     container_name: oauth2-proxy
     restart: unless-stopped
+    # Distroless image (no shell, no HTTP client), so no healthcheck; Traefik's
+    # forwardAuth fails loudly if it is down.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     environment:
       OAUTH2_PROXY_PROVIDER: keycloak-oidc
       OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_PROXY_CLIENT_ID:-oauth2-proxy}
@@ -243,9 +278,14 @@ services:
   # flow, no cookies: a request without such a token gets 401. Traefik sends
   # it only the *-bearer routers (middleware oauth2-auth-bearer).
   oauth2-proxy-bearer:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
     container_name: oauth2-proxy-bearer
     restart: unless-stopped
+    # Distroless image (no shell, no HTTP client), so no healthcheck; Traefik's
+    # forwardAuth fails loudly if it is down.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     environment:
       OAUTH2_PROXY_PROVIDER: keycloak-oidc
       # The audience the bearer tokens must carry; no Keycloak login uses it.
@@ -283,9 +323,13 @@ services:
   # file on, so a restart doesn't log every user out. Not published; password
   # from .env. Sessions expire on their own (COOKIE_EXPIRE), so no eviction.
   redis:
-    image: redis:8.8.3-alpine
+    image: redis:8.8.3-alpine@sha256:0b2b77d3ea5078274795e3177cdbdada8b96316684a38911d528534ed679b5ec
     container_name: redis
     restart: unless-stopped
+    user: "999:1000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     command:
       - sh
       - -c
@@ -312,9 +356,12 @@ services:
           cpus: "0.25"
 
   loki:
-    image: grafana/loki:3.4.2
+    image: grafana/loki:3.4.2@sha256:58a6c186ce78ba04d58bfe2a927eff296ba733a430df09645d56cdc158f3ba08
     container_name: loki
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     command: ["-config.file=/etc/loki/loki-config.yml"]
     volumes:
       - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
@@ -339,9 +386,22 @@ services:
   # Grafana Alloy — scrapes every container's stdout via the Docker socket
   # (read-only) and ships to Loki. Promtail's supported successor.
   alloy:
-    image: grafana/alloy:v1.7.5
+    image: grafana/alloy:v1.7.5@sha256:b92703c13c32c20d629ffd89f40287ed385c12a335a7c9f31c720a5f912f9d6f
     container_name: alloy
     restart: unless-stopped
+    # Root, as a documented exception: it reads container logs through
+    # /var/run/docker.sock, which is root-equivalent anyway. DAC_OVERRIDE only
+    # because the image's data directory belongs to its own alloy user (473).
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # bash, not CMD-SHELL: the image's /bin/sh (dash) has no /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     command:
       - run
       - --storage.path=/var/lib/alloy/data
@@ -368,9 +428,17 @@ services:
   # Traefik oauth2-auth gate; trusts the injected X-Auth-Request-Email header
   # for silent SSO (not an OIDC client itself). See traefik dynamic config.
   grafana:
-    image: grafana/grafana:11.5.2
+    image: grafana/grafana:11.5.2@sha256:8b37a2f028f164ce7b9889e1765b9d6ee23fec80f871d156fbf436d6198d32b7
     container_name: grafana
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     environment:
       # Served under a path on the main domain (no dedicated subdomain / DNS
       # record). SERVE_FROM_SUB_PATH makes Grafana emit all URLs under /grafana.
@@ -427,9 +495,13 @@ services:
   # by ntfy's OWN token auth, NOT the oauth2-proxy gate — the phone app can't
   # carry the SSO cookie (see traefik/dynamic/routers.yml, ntfy router).
   ntfy:
-    image: binwiederhier/ntfy:v2.11.0
+    image: binwiederhier/ntfy:v2.11.0@sha256:4a7d0f0adc6d5d9fc36e64ab55ef676e76e124a2bdd50ce115b6d9c1c7430294
     container_name: ntfy
     restart: unless-stopped
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     command: ["serve"]
     environment:
       # Public base URL — must match the ntfy router host.
@@ -458,10 +530,14 @@ services:
   # "Messaging"). Internal only: no published ports; services reach it as
   # rabbitmq:5672 on nexus-net, admins use the UI at /rabbitmq behind SSO.
   rabbitmq:
-    image: rabbitmq:4.1-management-alpine
+    image: rabbitmq:4.1-management-alpine@sha256:a40e9a1ed1d87d4297e1ce67276af4a25e6e6acaad8206ff01884402e5d4b850
     container_name: rabbitmq
     hostname: rabbitmq
     restart: unless-stopped
+    user: "100:101"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     entrypoint: ["/etc/rabbitmq/entrypoint.sh"]
     environment:
       RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:?set RABBITMQ_ADMIN_PASSWORD in .env}

@@ -2,6 +2,9 @@ api:
   dashboard: false
 
 entryPoints:
+  # Healthcheck only (traefik healthcheck --ping); not published.
+  ping:
+    address: ":8082"
   web:
     address: ":80"
     http:
@@ -27,6 +30,9 @@ certificatesResolvers:
       storage: /letsencrypt/acme.json
       httpChallenge:
         entryPoint: web
+
+ping:
+  entryPoint: ping
 
 providers:
   docker:
