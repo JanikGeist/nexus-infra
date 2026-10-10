@@ -18,7 +18,7 @@
 # each sibling service's .env (../nexus-*/.env) that equals its .env.example
 # value or the old compose default, or is empty.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 found=0
 skipped=0
