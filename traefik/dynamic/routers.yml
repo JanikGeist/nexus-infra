@@ -194,7 +194,7 @@ http:
     ha:
       rule: "Host(`{{ $haDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, ha-login-redirect, oauth2-auth, hsts]
+      middlewares: [strip-user-headers, ha-login-redirect, oauth2-auth-session, hsts]
       priority: 50
       service: ha{{ if $certResolver }}
       tls:

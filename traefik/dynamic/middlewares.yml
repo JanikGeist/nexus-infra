@@ -11,7 +11,8 @@ http:
     # X-Auth-Request-Groups carries realm roles as "role:ROLE_X" entries.
     # X-Auth-Request-Access-Token carries the Keycloak access token (aud nexus-api);
     # the services verify it and take the identity from it (TKT-126), the other
-    # headers are only a convenience.
+    # headers are only a convenience. Only for nexus service routers: anything
+    # else uses oauth2-auth-session or oauth2-auth-admin, which don't pass it.
     oauth2-auth:
       forwardAuth:
         address: "http://oauth2-proxy:4180/oauth2/auth"
@@ -23,11 +24,27 @@ http:
           - X-Auth-Request-Groups
           - X-Auth-Request-Access-Token
 
-    # Admin-only session check. Same as oauth2-auth, but the auth endpoint's
-    # allowed_groups query param makes oauth2-proxy enforce ROLE_ADMIN against the
-    # session's realm-role groups (role:ROLE_X): authenticated non-admins get 403,
-    # logged-out users 401. Used for services that can't do their own RBAC — e.g.
-    # Grafana (logs), which only trusts the injected X-Auth-Request-Email header.
+    # Same session check for upstreams that aren't nexus services (Home
+    # Assistant): identity headers only. The access token is a working API
+    # credential for every service, so it never leaves for software that
+    # doesn't verify it; strip-user-headers already emptied the client's copy.
+    oauth2-auth-session:
+      forwardAuth:
+        address: "http://oauth2-proxy:4180/oauth2/auth"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+          - X-Auth-Request-Preferred-Username
+          - X-Auth-Request-Groups
+
+    # Admin-only session check. Same as oauth2-auth-session, but the auth
+    # endpoint's allowed_groups query param makes oauth2-proxy enforce ROLE_ADMIN
+    # against the session's realm-role groups (role:ROLE_X): authenticated
+    # non-admins get 403, logged-out users 401. Used for services that can't do
+    # their own RBAC — e.g. Grafana (logs), which only trusts the injected
+    # X-Auth-Request-Email header — so, like oauth2-auth-session, it passes no
+    # access token.
     oauth2-auth-admin:
       forwardAuth:
         address: "http://oauth2-proxy:4180/oauth2/auth?allowed_groups=role:ROLE_ADMIN"
@@ -37,7 +54,6 @@ http:
           - X-Auth-Request-Email
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
-          - X-Auth-Request-Access-Token
 
     # Bearer check for AI tool calls (nexus-mcp). A separate oauth2-proxy that
     # only accepts JWTs with aud=nexus-api — the tokens nexus-mcp gets by token
