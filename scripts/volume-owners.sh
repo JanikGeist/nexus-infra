@@ -9,6 +9,8 @@
 # old root Redis did exactly that within seconds). Locally: `make volume-owners`.
 # Idempotent: only files with another owner are touched, so once everything is
 # owned correctly it is a quick scan that stops nothing.
+# A container that doesn't exist yet is skipped: on a fresh install, run
+# `make volume-owners`, which calls this again after the first start.
 set -euo pipefail
 
 BUSYBOX="busybox:1.37@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e"

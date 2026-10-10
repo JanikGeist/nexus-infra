@@ -47,8 +47,12 @@ check-default-secrets:
 	@./scripts/check-default-secrets.sh
 
 # Hands the data volumes of redis, rabbitmq, ntfy, minio and mysql to the
-# non-root users they run as since TKT-132, then starts the stack. The deploy
-# runs the same script before its up -d; idempotent.
+# non-root users they run as since TKT-132, then starts the stack. Two passes:
+# on a fresh install MinIO's and ntfy's new volumes are created root-owned by
+# the first up -d (their images have no such directory), and the second pass
+# fixes them. The deploy runs the script once before its up -d; idempotent.
 volume-owners:
+	@./scripts/volume-owners.sh
+	docker compose up -d
 	@./scripts/volume-owners.sh
 	docker compose up -d
