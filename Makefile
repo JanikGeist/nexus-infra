@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access check-default-secrets volume-owners
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners
 
 start:
 	docker compose up -d
@@ -41,6 +41,12 @@ keycloak-mcp:
 # and NEXUS_KEYCLOAK_ADMIN_URL from .env; unset clears it (dev).
 keycloak-admin-access:
 	@set -a && . ./.env && set +a && ./keycloak/scripts/admin-access.sh
+
+# Audience nexus-api on browser-session access tokens (TKT-126): every service
+# requires it. Idempotent; run once per realm, at least 5 min before the first
+# service that requires the token goes live.
+keycloak-api-audience:
+	@set -a && . ./.env && set +a && ./keycloak/scripts/api-audience.sh
 
 # Read-only: reports credentials still at a value published in this repo (TKT-119).
 check-default-secrets:

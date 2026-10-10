@@ -9,6 +9,9 @@ http:
     # and returns the identity headers below; Traefik copies them onto the request.
     # X-Auth-Request-User carries the Keycloak sub (UUID) — the canonical user ID.
     # X-Auth-Request-Groups carries realm roles as "role:ROLE_X" entries.
+    # X-Auth-Request-Access-Token carries the Keycloak access token (aud nexus-api);
+    # the services verify it and take the identity from it (TKT-126), the other
+    # headers are only a convenience.
     oauth2-auth:
       forwardAuth:
         address: "http://oauth2-proxy:4180/oauth2/auth"
@@ -18,6 +21,7 @@ http:
           - X-Auth-Request-Email
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
+          - X-Auth-Request-Access-Token
 
     # Admin-only session check. Same as oauth2-auth, but the auth endpoint's
     # allowed_groups query param makes oauth2-proxy enforce ROLE_ADMIN against the
@@ -33,6 +37,7 @@ http:
           - X-Auth-Request-Email
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
+          - X-Auth-Request-Access-Token
 
     # Bearer check for AI tool calls (nexus-mcp). A separate oauth2-proxy that
     # only accepts JWTs with aud=nexus-api — the tokens nexus-mcp gets by token
@@ -48,6 +53,7 @@ http:
           - X-Auth-Request-Email
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
+          - X-Auth-Request-Access-Token
 
     # Edge check for AI tool calls (TKT-78), runs after oauth2-auth-bearer on the
     # *-bearer routers only: the exchanged token may reach only operations a
@@ -68,6 +74,9 @@ http:
           X-Auth-Request-Email: ""
           X-Auth-Request-Preferred-Username: ""
           X-Auth-Request-Groups: ""
+          # The Keycloak access token the services verify (TKT-126); only
+          # oauth2-proxy's auth response may set it.
+          X-Auth-Request-Access-Token: ""
 
     # Rate limiting for auth endpoints to prevent brute force
     auth-rate-limit:
