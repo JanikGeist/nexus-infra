@@ -27,6 +27,16 @@ TLS is pre-wired with a `websecure` entrypoint in configs but left disabled unti
   - `nexus-frontend` (public PKCE): redirect URIs `http://frontend.localhost/login-callback`, `http://localhost:3000/login-callback`; web origins `http://frontend.localhost`, `http://localhost:3000`.
   - `nexus-core` (confidential): client secret `nexus-core-secret`, standard flow + direct access enabled.
 
+## Service-to-service tokens (TKT-125)
+- `make keycloak-services` (`keycloak/scripts/services-realm.sh`, idempotent, the source of truth for dev and prod)
+  creates one confidential client per service (clientId = the service name) and one client scope `aud-<service>`
+  per receiving service. A caller only gets the `aud-<target>` scopes of the targets in its `CALLS` list, so every
+  token it can get is addressed to exactly one service it may call.
+- Services in `EXCHANGERS` (today nexus-vacations) may exchange the signed-in user's token (RFC 8693) to call
+  another service as that user; browser and AI connector tokens carry their audience for that.
+- A new client's secret is printed once and goes into that service's `.env` as `OIDC_CLIENT_SECRET`;
+  `make keycloak-service-secret SERVICE=nexus-files` prints it again. Run `make keycloak-mcp` first on a fresh realm.
+
 ## Networks
 
 No flat shared network (TKT-126). Each container is only on the networks it needs:
@@ -106,7 +116,7 @@ that something happened, or asking for work that can finish later, use the broke
   - read (bind and consume) from the shared exchanges and its own queues.
 - **Caller identity.** Publishers set the AMQP `user_id` property to their broker user. RabbitMQ
   rejects a message whose `user_id` doesn't match the connection's user, so consumers can trust it
-  the way they trust the delegation JWT's `caller` claim.
+  the way they trust a service token's `azp` (TKT-125).
 - **Envelope** (JSON, `content_type: application/json`, `message_id` = `id`):
   ```json
   { "id": "uuid", "type": "files.file.deleted", "version": 1,
