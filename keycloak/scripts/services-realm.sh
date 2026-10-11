@@ -21,7 +21,9 @@
 #   - service tokens carry no roles (fullScopeAllowed=false, no roles scope):
 #     receivers authorize by azp (ALLOWED_CALLERS), never by role
 #
-# Run `make keycloak-mcp` first on a fresh realm (it creates nexus-api-audience).
+# Run it after `make keycloak-mcp` (which creates nexus-api-audience). Without
+# that scope (a dev realm without the AI connector) the AI connector's tokens are
+# skipped with a warning; everything else is configured.
 #
 # A new client's secret is printed once; it goes into that service's .env as
 # OIDC_CLIENT_SECRET. Re-print one with `make keycloak-service-secret SERVICE=<name>`.
@@ -165,8 +167,14 @@ done
 proxy_id=$(client_uuid oauth2-proxy)
 api_scope=$(scope_uuid nexus-api-audience)
 [ -n "$proxy_id" ] || { echo "client oauth2-proxy not found in realm $REALM" >&2; exit 1; }
-[ -n "$api_scope" ] || { echo "client scope nexus-api-audience missing: run make keycloak-mcp first" >&2; exit 1; }
-for owner in "clients/$proxy_id" "client-scopes/$api_scope"; do
+owners=("clients/$proxy_id")
+if [ -n "$api_scope" ]; then
+  owners+=("client-scopes/$api_scope")
+else
+  echo "[keycloak-services] warning: no client scope nexus-api-audience (run make keycloak-mcp, then this again):" \
+    "the AI connector's tokens can't be exchanged by ${EXCHANGERS[*]} yet" >&2
+fi
+for owner in "${owners[@]}"; do
   for service in "${EXCHANGERS[@]}"; do ensure_audience_mapper "$owner" "$service"; done
   # Drop the audience of a service that no longer exchanges.
   kc get "$owner/protocol-mappers/models" -r "$REALM" |
