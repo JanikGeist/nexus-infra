@@ -77,10 +77,15 @@ http:
     # nexus-mcp's client; ambiguous paths and /admin are refused. Fails closed
     # (mcp-gate down or its route map not loaded = AI calls get 403/5xx; cookie
     # traffic never passes here). Only status codes matter, no headers copied.
+    # The body goes along (TKT-130): a sensitive tool's request passes only with
+    # the user's approval for exactly that request, body included. A larger body
+    # is refused (mcp-gate's GATE_MAX_BODY_BYTES matches).
     mcp-gate:
       forwardAuth:
         address: "http://mcp-gate:3000/verify"
         trustForwardHeader: true
+        forwardBody: true
+        maxBodySize: 262144
 
     # Strips inbound identity headers to prevent spoofing from external clients.
     strip-user-headers:
