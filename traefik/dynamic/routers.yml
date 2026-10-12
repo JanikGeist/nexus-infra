@@ -18,7 +18,7 @@ http:
     login:
       rule: "Host(`{{ $loginDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, auth-rate-limit, hsts]
+      middlewares: [security-headers, strip-user-headers, auth-rate-limit]
       priority: 100
       service: oauth2-proxy{{ if $certResolver }}
       tls:
@@ -28,13 +28,14 @@ http:
     # nexus-edge), never reachable from the internet (TKT-117). Above every API
     # router, cookie and bearer (200): any /api/<svc>/internal path gets a 404
     # from internal-deny and never reaches the service. Case-insensitive because
-    # Express routes are; repeated slashes are covered too. PathRegexp sees %2F
-    # still encoded (allowEncodedSlash is on for the Nuxt dev server) while the
-    # service sees it decoded, so %2F counts as a slash here.
+    # Express routes are; repeated slashes are covered too. In dev PathRegexp
+    # sees %2F still encoded (allowEncodedSlash is on for the Nuxt dev server)
+    # while the service sees it decoded, so %2F counts as a slash here; prod
+    # rejects encoded slashes at the entrypoint (TKT-127).
     internal-deny:
       rule: "Host(`{{ $domain }}`) && PathRegexp(`(?i)^/api/[^/]+(/|%2f)+internal(/|%2f|$)`)"
       entryPoints: [web, websecure]
-      middlewares: [internal-deny, hsts]
+      middlewares: [security-headers, internal-deny]
       priority: 1000
       service: noop@internal{{ if $certResolver }}
       tls:
@@ -46,7 +47,7 @@ http:
     user-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/user/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 131
       service: user{{ if $certResolver }}
       tls:
@@ -55,7 +56,7 @@ http:
     api-user-service:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/user`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 130
       service: user{{ if $certResolver }}
       tls:
@@ -65,7 +66,7 @@ http:
     files-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/files/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 136
       service: files{{ if $certResolver }}
       tls:
@@ -75,7 +76,7 @@ http:
     api-files:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 135
       service: files{{ if $certResolver }}
       tls:
@@ -85,7 +86,7 @@ http:
     sharing-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/sharing/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 133
       service: sharing{{ if $certResolver }}
       tls:
@@ -95,7 +96,7 @@ http:
     sharing-public:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/sharing/public/`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 132
       service: sharing{{ if $certResolver }}
       tls:
@@ -105,7 +106,7 @@ http:
     api-sharing:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/sharing`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 131
       service: sharing{{ if $certResolver }}
       tls:
@@ -115,7 +116,7 @@ http:
     files-public-access:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/public/`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 137
       service: files{{ if $certResolver }}
       tls:
@@ -125,7 +126,7 @@ http:
     files-user-shared:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/files/shared/user/`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 138
       service: files{{ if $certResolver }}
       tls:
@@ -135,7 +136,7 @@ http:
     notifications-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 129
       service: notifications{{ if $certResolver }}
       tls:
@@ -145,7 +146,7 @@ http:
     notifications-vapid:
       rule: "Host(`{{ $domain }}`) && Path(`/api/notifications/vapid-public-key`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 130
       service: notifications{{ if $certResolver }}
       tls:
@@ -155,7 +156,7 @@ http:
     api-notifications:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/notifications`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 128
       service: notifications{{ if $certResolver }}
       tls:
@@ -166,7 +167,7 @@ http:
     ha-alexa:
       rule: "Host(`{{ $haDomain }}`) && Path(`/api/alexa/smart_home`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, hsts, ha-strip-forwarded]
+      middlewares: [security-headers-upstream, strip-user-headers, ha-strip-forwarded]
       priority: 65
       service: ha{{ if $certResolver }}
       tls:
@@ -180,7 +181,7 @@ http:
     ha-auth:
       rule: "Host(`{{ $haDomain }}`) && PathPrefix(`/auth/`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, hsts]
+      middlewares: [security-headers-upstream, strip-user-headers]
       priority: 60
       service: ha{{ if $certResolver }}
       tls:
@@ -194,7 +195,7 @@ http:
     ha:
       rule: "Host(`{{ $haDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, ha-login-redirect, oauth2-auth-session, hsts]
+      middlewares: [security-headers-upstream, strip-user-headers, ha-login-redirect, oauth2-auth-session]
       priority: 50
       service: ha{{ if $certResolver }}
       tls:
@@ -204,7 +205,7 @@ http:
     ha-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/ha/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, ha-health-rewrite]
+      middlewares: [security-headers, strip-user-headers, ha-health-rewrite]
       priority: 121
       service: ha{{ if $certResolver }}
       tls:
@@ -214,7 +215,7 @@ http:
     todos-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/todos/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 134
       service: todos{{ if $certResolver }}
       tls:
@@ -224,7 +225,7 @@ http:
     api-todos:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/todos`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 123
       service: todos{{ if $certResolver }}
       tls:
@@ -238,7 +239,7 @@ http:
     api-todos-bearer:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/todos`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service]
       priority: 200
       service: todos{{ if $certResolver }}
       tls:
@@ -248,7 +249,7 @@ http:
     vacations-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/vacations/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 141
       service: vacations{{ if $certResolver }}
       tls:
@@ -261,7 +262,7 @@ http:
     api-vacations:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/vacations`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 140
       service: vacations{{ if $certResolver }}
       tls:
@@ -272,7 +273,7 @@ http:
     api-vacations-bearer:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/vacations`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service]
       priority: 200
       service: vacations{{ if $certResolver }}
       tls:
@@ -282,7 +283,7 @@ http:
     realtime-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/realtime/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 145
       service: realtime{{ if $certResolver }}
       tls:
@@ -297,7 +298,7 @@ http:
     api-realtime:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/realtime`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 143
       service: realtime{{ if $certResolver }}
       tls:
@@ -310,7 +311,7 @@ http:
     api-chat:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/chat`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 142
       service: realtime{{ if $certResolver }}
       tls:
@@ -320,7 +321,7 @@ http:
     meals-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/meals/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, strip-api-service]
       priority: 147
       service: meals{{ if $certResolver }}
       tls:
@@ -330,7 +331,7 @@ http:
     api-meals:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/meals`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 146
       service: meals{{ if $certResolver }}
       tls:
@@ -341,7 +342,7 @@ http:
     api-meals-bearer:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/meals`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth-bearer, mcp-gate, strip-api-service]
       priority: 200
       service: meals{{ if $certResolver }}
       tls:
@@ -357,7 +358,7 @@ http:
     grafana:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/grafana`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth-admin, hsts]
+      middlewares: [security-headers-sameorigin, strip-user-headers, oauth2-auth-admin]
       priority: 50
       service: grafana{{ if $certResolver }}
       tls:
@@ -371,7 +372,7 @@ http:
     rabbitmq:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/rabbitmq`)"
       entryPoints: [web, websecure]
-      middlewares: [rabbitmq-slash, strip-user-headers, oauth2-auth-admin, hsts]
+      middlewares: [security-headers, rabbitmq-slash, strip-user-headers, oauth2-auth-admin]
       priority: 50
       service: rabbitmq{{ if $certResolver }}
       tls:
@@ -385,7 +386,7 @@ http:
     ntfy:
       rule: "Host(`{{ $ntfyDomain }}`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, hsts]
+      middlewares: [security-headers, strip-user-headers]
       priority: 50
       service: ntfy{{ if $certResolver }}
       tls:
@@ -398,7 +399,7 @@ http:
     mcp-page-health:
       rule: "Host(`{{ $domain }}`) && Path(`/api/mcp/health`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-api-service, hsts]
+      middlewares: [security-headers, strip-api-service]
       priority: 150
       service: mcp{{ if $certResolver }}
       tls:
@@ -411,7 +412,7 @@ http:
     mcp-approval-actions:
       rule: "Host(`{{ $domain }}`) && Method(`POST`) && PathRegexp(`^/api/mcp/approval-actions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(approve|deny)$`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, approval-action-rate-limit, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, approval-action-rate-limit, strip-api-service]
       priority: 160
       service: mcp{{ if $certResolver }}
       tls:
@@ -420,7 +421,7 @@ http:
     api-mcp:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/mcp`)"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, oauth2-auth, strip-api-service, hsts]
+      middlewares: [security-headers, strip-user-headers, oauth2-auth, strip-api-service]
       priority: 145
       service: mcp{{ if $certResolver }}
       tls:
@@ -435,7 +436,7 @@ http:
     mcp:
       rule: "Host(`{{ $mcpDomain }}`) && (Path(`/mcp`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/health`))"
       entryPoints: [web, websecure]
-      middlewares: [strip-user-headers, hsts]
+      middlewares: [security-headers, strip-user-headers]
       priority: 50
       service: mcp{{ if $certResolver }}
       tls:
@@ -445,6 +446,7 @@ http:
     frontend:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/`)"
       entryPoints: [web, websecure]
+      middlewares: [security-headers]
       priority: 10
       service: frontend{{ if $certResolver }}
       tls:
@@ -460,6 +462,7 @@ http:
     keycloak-public:
       rule: "Host(`{{ $kcDomain }}`) && (PathPrefix(`/realms/`) || PathPrefix(`/resources/`)) && !PathRegexp(`(?i)^/realms/+master(/|%2f|$)`)"
       entryPoints: [web, websecure]
+      middlewares: [security-headers-upstream]
       service: keycloak{{ if $certResolver }}
       tls:
         certResolver: {{ $certResolver }}{{ end }}
