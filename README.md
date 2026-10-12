@@ -1,31 +1,75 @@
 # nexus-infra
-Local infra stack for Nexus: Traefik routing, MySQL, Keycloak, and ForwardAuth plumbing.
 
-## Prereqs
-- Docker with Compose v2.
-- Sibling repos present for `../nexus-core` and `../nexus-frontend` if you want those built.
+The shared infrastructure of [Nexus of Constructs](https://nexusofconstructs.de),
+a self-hosted platform of independent services behind one sign-in. Every app
+repo runs on top of this stack.
 
-## Quickstart
-1) Copy envs: `cp .env.example .env` and tweak values (DB creds, Keycloak admin, issuer/audience).
-2) Set `DOCKER_SOCKET_GID` in `.env` (`stat -c %g /var/run/docker.sock`).
-3) Start the stack: `make volume-owners`. It creates the shared networks (`make networks`), runs `docker compose up -d` and hands the data volumes to the non-root users the containers run as; on a fresh install MinIO and ntfy crash-loop on a plain `docker compose up -d`.
-4) Watch logs if needed: `docker compose logs -f traefik`.
+| Component | Role |
+|---|---|
+| Traefik 3 | The only entry point: TLS, routing, security headers, rate limits, and `forwardAuth` to oauth2-proxy on every protected route |
+| Keycloak 26 | Identity provider and OIDC issuer (realm `nexus`), clients for the services and the AI connector |
+| oauth2-proxy (+ Redis) | The browser session (an `httpOnly` cookie, session in Redis); a second instance checks the AI connector's bearer tokens |
+| MySQL 8 | One schema and user per service |
+| RabbitMQ 4 | Events and commands between the services |
+| MinIO | File storage for nexus-files |
+| ntfy | Self-hosted phone push |
+| Loki, Alloy, Grafana | Logs of every container, viewed at `/grafana` (admins only) |
 
-Exposed hostnames (via Traefik):
-- `core.localhost` → nexus-core (ForwardAuth enabled)
-- `frontend.localhost` → Nuxt dev server
+## The platform
 
-TLS is pre-wired with a `websecure` entrypoint in configs but left disabled until certs are mounted.
+Each service is its own repository and joins this stack's Docker networks:
 
-## Smoke checks
-- Dashboard (dev only): open `http://localhost:8080/dashboard/`.
+| Repo | What it is |
+|---|---|
+| [nexus-frontend](https://github.com/JanikGeist/nexus-frontend) | Nuxt web app |
+| [nexus-user](https://github.com/JanikGeist/nexus-user-service) | Profiles, roles, the service catalog (Symfony) |
+| [nexus-files](https://github.com/JanikGeist/nexus-files) | File storage |
+| [nexus-sharing](https://github.com/JanikGeist/nexus-sharing) | Shares, public links, membership |
+| [nexus-notifications](https://github.com/JanikGeist/nexus-notifications) | In-app, browser push, email, Discord, ntfy |
+| [nexus-todos](https://github.com/JanikGeist/nexus-todos) | Todos |
+| [nexus-realtime](https://github.com/JanikGeist/nexus-realtime) | Live updates (SSE) and chat |
+| [nexus-vacations](https://github.com/JanikGeist/nexus-vacations) | Trip planning |
+| [nexus-meals](https://github.com/JanikGeist/nexus-meals) | Recipes, meal plan, shopping list |
+| [nexus-mcp](https://github.com/JanikGeist/nexus-mcp) | MCP server for AI clients |
+| [nexus-packages](https://github.com/JanikGeist/nexus-packages) | Shared TypeScript packages |
 
-## Keycloak seed (realm `nexus`)
-- Admin console: `http://localhost:8082` (user/pass from `.env`: `KEYCLOAK_ADMIN`/`KEYCLOAK_ADMIN_PASSWORD`; defaults `admin`/`admin`). Compose passes them as `KC_BOOTSTRAP_ADMIN_*`, which only create the master admin on an empty database.
-- Seeded users: `admin` / password `admin` (roles: ROLE_ADMIN, ROLE_USER), `user` / password `user` (role: ROLE_USER).
-- Clients:
-  - `nexus-frontend` (public PKCE): redirect URIs `http://frontend.localhost/login-callback`, `http://localhost:3000/login-callback`; web origins `http://frontend.localhost`, `http://localhost:3000`.
-  - `nexus-core` (confidential): client secret `nexus-core-secret`, standard flow + direct access enabled.
+A request from the browser reaches Traefik, which asks oauth2-proxy whether the
+session is valid and passes the user's Keycloak access token on to the service
+(`X-Auth-Request-Access-Token`). Every service verifies that token itself against
+the realm's keys. Services call each other with their own Keycloak tokens
+(below) or through RabbitMQ.
+
+## Run locally
+
+Requirements: Docker with Compose v2, `make`, and the service repos cloned next
+to this one (`../nexus-files`, `../nexus-frontend`, …).
+
+1. `cp .env.example .env` and set the passwords. `make check-default-secrets`
+   lists any placeholder still in use.
+2. Set `DOCKER_SOCKET_GID` in `.env` (`stat -c %g /var/run/docker.sock`).
+3. `make volume-owners` creates the networks (`make networks`), starts the stack
+   and hands the data volumes to the non-root users the containers run as. On a
+   fresh install MinIO and ntfy crash-loop on a plain `docker compose up -d`.
+4. `make seed-dev` adds the dev users `admin`/`admin` (`ROLE_ADMIN`) and
+   `user`/`user`.
+5. `make keycloak-mcp` and `make keycloak-services` create the Keycloak clients
+   for the AI connector and for every service; each service's README says which
+   secret goes into its `.env`.
+6. Start the services, each from its own repo (see its README), then open
+   http://nexus.localhost.
+
+Dev addresses:
+
+- App: `http://nexus.localhost` (Grafana at `/grafana`, RabbitMQ at `/rabbitmq`)
+- Keycloak: `http://localhost:8180` (admin console with `KEYCLOAK_ADMIN` /
+  `KEYCLOAK_ADMIN_PASSWORD` from `.env`). It is `localhost`, not a
+  `*.localhost` name, because OAuth clients such as Claude Code accept plain
+  http only for exactly `localhost`; containers reach it as `keycloak:8080`.
+- Traefik dashboard: `http://localhost:8080/dashboard/` (dev only)
+- MySQL: `127.0.0.1:3306`
+
+`docker-compose.override.yml` holds the dev-only settings; production uses
+`docker-compose.prod.yml` and `traefik/traefik.prod.yml`.
 
 ## Service-to-service tokens (TKT-125)
 - `make keycloak-services` (`keycloak/scripts/services-realm.sh`, idempotent, the source of truth for dev and prod)
@@ -129,6 +173,21 @@ that something happened, or asking for work that can finish later, use the broke
   permissions). Queue contents are transient and not backed up.
 
 ## Config reference
-- Compose: `docker-compose.yml` (Traefik, MySQL 8, Keycloak 26, app stubs).
-- Traefik static: `traefik/traefik.yml` (dev dashboard, entrypoints, file provider).
-- Traefik dynamic: `traefik/dynamic/routers.yml` (host routing) and `traefik/dynamic/middlewares.yml` (ForwardAuth to `http://nexus-core:8000/auth/forward`, header strip middleware).
+
+- `docker-compose.yml`: the stack; `docker-compose.override.yml` (dev) and
+  `docker-compose.prod.yml` (prod) on top.
+- `traefik/traefik.yml` / `traefik.prod.yml`: entry points, file provider.
+- `traefik/dynamic/routers.yml` and `middlewares.yml`: every route and its
+  middleware chain (security headers, rate limits, `forwardAuth`).
+- `keycloak/import/realm-nexus.json`: the realm; `keycloak/scripts/`: the
+  idempotent scripts behind `make keycloak-*`.
+- `mysql/init/`: creates the databases and users on a fresh volume.
+- `rabbitmq/`: broker definitions and the entrypoint that applies the users.
+- `scripts/`: networks, volume owners, backups.
+
+## License
+
+[Apache License 2.0](LICENSE), see also [NOTICE](NOTICE). Provided as is,
+without support. Contributions are not accepted
+([CONTRIBUTING.md](CONTRIBUTING.md)); security issues go through
+[SECURITY.md](SECURITY.md).
