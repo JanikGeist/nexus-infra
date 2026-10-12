@@ -436,11 +436,14 @@ services:
       options:
         max-size: "20m"
         max-file: "3"
+    # A deploy recreates many containers at once; at 0.25 CPU / 128 MiB Alloy
+    # fell behind on the burst and stopped shipping logs until restarted
+    # (TKT-128).
     deploy:
       resources:
         limits:
-          memory: 128m
-          cpus: "0.25"
+          memory: 192m
+          cpus: "0.5"
 
   # The only container with the Docker socket (TKT-126). Answers Alloy alone,
   # on its own internal network, and only the read-only calls log collection

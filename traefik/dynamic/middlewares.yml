@@ -106,6 +106,33 @@ http:
         burst: 120
         period: 1m
 
+    # API rate limits (TKT-128), in two layers. Traefik keeps the counters per
+    # router, so each limit applies per service.
+    # Per client IP, before oauth2-proxy, so a flood never reaches it: loose
+    # enough for a household behind one NAT.
+    api-rate-limit-ip:
+      rateLimit:
+        average: 600
+        burst: 300
+        period: 1m
+
+    # Per user, after forwardAuth has set the verified Keycloak sub. Stops one
+    # account (or an AI client looping over tools) from hogging a service.
+    api-rate-limit-user:
+      rateLimit:
+        average: 300
+        burst: 150
+        period: 1m
+        sourceCriterion:
+          requestHeaderName: X-Auth-Request-User
+
+    # Public share links: no login in front, so per IP and tighter.
+    share-rate-limit:
+      rateLimit:
+        average: 60
+        burst: 30
+        period: 1m
+
     # The public ntfy approval buttons: a person taps a few per minute at most.
     approval-action-rate-limit:
       rateLimit:
