@@ -116,6 +116,17 @@ http:
         burst: 300
         period: 1m
 
+    # Per IP where many users arrive from one address: every nexus-mcp call
+    # reaches the bearer routers from that one container, and every AI
+    # client reaches mcp.<domain> from its vendor's few egress IPs. Only a
+    # cap on unauthenticated floods there; api-rate-limit-user (and
+    # nexus-mcp's own per-client limit) is the real guard.
+    api-rate-limit-ip-shared:
+      rateLimit:
+        average: 3000
+        burst: 1000
+        period: 1m
+
     # Per user, after forwardAuth has set the verified Keycloak sub. Stops one
     # account (or an AI client looping over tools) from hogging a service.
     api-rate-limit-user:

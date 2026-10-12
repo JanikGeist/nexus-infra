@@ -239,7 +239,7 @@ http:
     api-todos-bearer:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/todos`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
       entryPoints: [web, websecure]
-      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip, oauth2-auth-bearer, api-rate-limit-user, mcp-gate, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip-shared, oauth2-auth-bearer, api-rate-limit-user, mcp-gate, strip-api-service]
       priority: 200
       service: todos{{ if $certResolver }}
       tls:
@@ -273,7 +273,7 @@ http:
     api-vacations-bearer:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/vacations`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
       entryPoints: [web, websecure]
-      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip, oauth2-auth-bearer, api-rate-limit-user, mcp-gate, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip-shared, oauth2-auth-bearer, api-rate-limit-user, mcp-gate, strip-api-service]
       priority: 200
       service: vacations{{ if $certResolver }}
       tls:
@@ -342,7 +342,7 @@ http:
     api-meals-bearer:
       rule: "Host(`{{ $domain }}`) && PathPrefix(`/api/meals`) && HeaderRegexp(`Authorization`, `^Bearer .+`)"
       entryPoints: [web, websecure]
-      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip, oauth2-auth-bearer, api-rate-limit-user, mcp-gate, strip-api-service]
+      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip-shared, oauth2-auth-bearer, api-rate-limit-user, mcp-gate, strip-api-service]
       priority: 200
       service: meals{{ if $certResolver }}
       tls:
@@ -436,7 +436,7 @@ http:
     mcp:
       rule: "Host(`{{ $mcpDomain }}`) && (Path(`/mcp`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/health`))"
       entryPoints: [web, websecure]
-      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip]
+      middlewares: [security-headers, strip-user-headers, api-rate-limit-ip-shared]
       priority: 50
       service: mcp{{ if $certResolver }}
       tls:
