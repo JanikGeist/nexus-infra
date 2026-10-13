@@ -41,7 +41,9 @@ fi
 PRIVILEGES="SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES"
 
 sql_string() { # <value>: as a single-quoted SQL literal
-  printf "'%s'" "${1//\'/\'\'}"
+  # Backslash first: MySQL reads it as an escape inside a literal.
+  local v=${1//\\/\\\\}
+  printf "'%s'" "${v//\'/\'\'}"
 }
 
 account() { # <database> <user> <password>
