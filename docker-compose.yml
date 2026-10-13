@@ -80,7 +80,8 @@ services:
           cpus: "0.5"
 
   mysql:
-    image: mysql:8.0@sha256:f37951fc3753a6a22d6c7bf6978c5e5fefcf6f31814d98c582524f98eae52b21
+    # 8.4 LTS (TKT-136). Before moving an existing 8.0 volume: `make mysql-grants`.
+    image: mysql:8.4.11@sha256:24989179f58856db763f418010c1169fecc944e3ec1ea7e921572d83eb070f70
     container_name: mysql
     restart: unless-stopped
     user: "999:999"
@@ -89,10 +90,13 @@ services:
       - no-new-privileges:true
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      # root@localhost only (socket inside the container); `%` in a dev .env keeps
+      # root reachable from the host for `prisma migrate dev`. Read by grants.sh too.
+      MYSQL_ROOT_HOST: ${MYSQL_ROOT_HOST:-localhost}
       KEYCLOAK_DB: ${KEYCLOAK_DB}
       KEYCLOAK_USER: ${KEYCLOAK_USER}
       KEYCLOAK_PW: ${KEYCLOAK_PW}
-      # Read by mysql/init/init-services.sh on a fresh volume. No defaults: a
+      # Read by mysql/grants.sh (fresh volume and `make mysql-grants`). No defaults: a
       # missing one stops compose instead of creating that service's database
       # user with a password from this repo (TKT-119).
       NEXUS_USER_DB_PW: ${NEXUS_USER_DB_PW:?set NEXUS_USER_DB_PW in .env}
@@ -107,6 +111,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
+      - ./mysql/grants.sh:/opt/nexus/grants.sh:ro
     # Published on the host's loopback only; containers reach it on their app's
     # backend network (Keycloak on keycloak-db), never on the edge.
     # For local DB access use: docker exec -it mysql mysql -u root -p

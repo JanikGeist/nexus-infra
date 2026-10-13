@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format is based on
 - Rate limits on every API router (per IP and per user), with a higher shared-IP limit on the bearer routers and `mcp.<domain>`
 - Security headers on every router (HSTS, nosniff, Referrer-Policy, Permissions-Policy, framing)
 - mcp-gate gets the request body and its own MySQL user (`make mysql-mcp-gate`)
+- `make mysql-grants`: each service's MySQL user gets only its own schema, with the rights its migrations need; `make mysql-drop-retired` removes the schemas of retired services
 
 ### Changed
 
@@ -20,6 +21,7 @@ All notable changes to this project are documented here. The format is based on
 - One internal backend network per app instead of the flat `nexus-net`
 - Pinned images, no capabilities, non-root where possible, healthchecks; `make volume-owners` prepares a fresh install
 - CI runs the shared workflows from nexus-packages, with a blocking dependency audit
+- **Breaking:** MySQL 8.4 LTS (from 8.0). Run `make mysql-grants` before the upgrade: it moves every user off `mysql_native_password`, which 8.4 no longer loads
 
 ### Fixed
 
@@ -31,6 +33,7 @@ All notable changes to this project are documented here. The format is based on
 - Only `docker-api-proxy` mounts the Docker socket, read-only for Alloy; Traefik uses the file provider alone
 - The access token goes only to the platform's services, not to Home Assistant, Grafana or RabbitMQ
 - Encoded slashes in paths are refused in production
+- MySQL users lose `ALL PRIVILEGES` and keep data and migration rights on their own schema; root logs in only locally
 
 ## [1.6.3] - 2026-10-09
 

@@ -9,7 +9,7 @@ repo runs on top of this stack.
 | Traefik 3 | The only entry point: TLS, routing, security headers, rate limits, and `forwardAuth` to oauth2-proxy on every protected route |
 | Keycloak 26 | Identity provider and OIDC issuer (realm `nexus`), clients for the services and the AI connector |
 | oauth2-proxy (+ Redis) | The browser session (an `httpOnly` cookie, session in Redis); a second instance checks the AI connector's bearer tokens |
-| MySQL 8 | One schema and user per service |
+| MySQL 8.4 LTS | One schema and user per service, each user limited to its own schema |
 | RabbitMQ 4 | Events and commands between the services |
 | MinIO | File storage for nexus-files |
 | ntfy | Self-hosted phone push |
@@ -172,6 +172,23 @@ that something happened, or asking for work that can finish later, use the broke
 - **Backups:** `scripts/backup.sh` exports the definitions (topology, users as password hashes,
   permissions). Queue contents are transient and not backed up.
 
+## Database
+
+- **One MySQL 8.4 LTS instance**, one schema and one user per service (and Keycloak). Each user
+  has `SELECT, INSERT, UPDATE, DELETE` plus the DDL its migrations run (`CREATE, ALTER, DROP,
+  INDEX, REFERENCES`) on its own schema, nothing global. The mcp-gate's user is narrower still:
+  column grants on one table (`make mysql-mcp-gate`).
+- **root** exists only as `root@localhost`: scripts reach it with `docker exec mysql mysql -u root`.
+  A dev `.env` may set `MYSQL_ROOT_HOST=%` to keep root reachable from the host (the port is
+  published on `127.0.0.1` only); production leaves it unset.
+- `make mysql-grants` (`mysql/grants.sh`, idempotent) sets each user's password from `.env`, its
+  grants and the `caching_sha2_password` plugin, and drops `root@'%'` unless `MYSQL_ROOT_HOST=%`. Run it after adding a service
+  or rotating a DB password.
+- **Local `prisma migrate dev`** needs a shadow database, which a service user can't create. Run it
+  with root's URL against the dev stack (needs `MYSQL_ROOT_HOST=%`):
+  `DATABASE_URL="mysql://root:<MYSQL_ROOT_PASSWORD>@localhost:3306/nexus_<svc>" npx prisma migrate dev`.
+  Production only runs `prisma migrate deploy`, as the service user.
+
 ## Config reference
 
 - `docker-compose.yml`: the stack; `docker-compose.override.yml` (dev) and
@@ -181,7 +198,8 @@ that something happened, or asking for work that can finish later, use the broke
   middleware chain (security headers, rate limits, `forwardAuth`).
 - `keycloak/import/realm-nexus.json`: the realm; `keycloak/scripts/`: the
   idempotent scripts behind `make keycloak-*`.
-- `mysql/init/`: creates the databases and users on a fresh volume.
+- `mysql/grants.sh`: the databases, users and grants; `mysql/init/` applies it on a
+  fresh volume, `make mysql-grants` on an existing one.
 - `rabbitmq/`: broker definitions and the entrypoint that applies the users.
 - `scripts/`: networks, volume owners, backups.
 
