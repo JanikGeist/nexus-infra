@@ -184,6 +184,10 @@ that something happened, or asking for work that can finish later, use the broke
 - `make mysql-grants` (`mysql/grants.sh`, idempotent) sets each user's password from `.env`, its
   grants and the `caching_sha2_password` plugin, and drops `root@'%'` unless `MYSQL_ROOT_HOST=%`. Run it after adding a service
   or rotating a DB password.
+- **Backups:** `make backup` (`scripts/backup.sh`, nightly from the deploy user's crontab) dumps all
+  databases to `~/nexus-backups` (`BACKUP_DIR`), owner-only, 7 days kept (`RETAIN_DAYS`). A dump only
+  counts once it has mysqldump's completion trailer; otherwise the script exits 1 and keeps the old ones.
+  A restore brings back the dump's users and grants: run `make mysql-grants` right after it.
 - **Local `prisma migrate dev`** needs a shadow database, which a service user can't create. Run it
   with root's URL against the dev stack (needs `MYSQL_ROOT_HOST=%`):
   `DATABASE_URL="mysql://root:<MYSQL_ROOT_PASSWORD>@localhost:3306/nexus_<svc>" npx prisma migrate dev`.

@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- `scripts/backup.sh` works without root: backups go to `~/nexus-backups` (was `/opt/nexus/backups`), and a failed or cut-off dump exits 1 instead of being kept as a backup
 - Tailscale keeps only `NET_ADMIN` and `NET_RAW`
 - `services-realm.sh` works on a realm without the AI connector
 

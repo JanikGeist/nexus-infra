@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret mysql-grants mysql-drop-retired mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret backup mysql-grants mysql-drop-retired mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
 
 start: networks
 	docker compose up -d
@@ -59,6 +59,11 @@ keycloak-service-secret:
 	  test -n "$$id" || { echo "no client $(SERVICE): run make keycloak-services" >&2; exit 1; } && \
 	  docker exec keycloak /opt/keycloak/bin/kcadm.sh get clients/$$id/client-secret -r nexus | \
 	    python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])'
+
+# MySQL dump plus RabbitMQ definitions to $$BACKUP_DIR (default ~/nexus-backups),
+# 7 days kept. Exits 1 and keeps the old backups when the dump fails.
+backup:
+	@./scripts/backup.sh
 
 # Every service's MySQL user: its password from .env, rights on its own schema
 # only; drops root@'%' (TKT-136). Idempotent; also run before a MySQL upgrade.
