@@ -80,7 +80,8 @@ services:
           cpus: "0.5"
 
   mysql:
-    # 8.4 LTS (TKT-136). Before moving an existing 8.0 volume: `make mysql-grants`.
+    # 8.4 LTS (TKT-136), which no longer loads mysql_native_password: on an existing
+    # 8.0 volume, a user still on it can't log in until `make mysql-grants` has run.
     image: mysql:8.4.11@sha256:24989179f58856db763f418010c1169fecc944e3ec1ea7e921572d83eb070f70
     container_name: mysql
     restart: unless-stopped

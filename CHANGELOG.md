@@ -21,7 +21,7 @@ All notable changes to this project are documented here. The format is based on
 - One internal backend network per app instead of the flat `nexus-net`
 - Pinned images, no capabilities, non-root where possible, healthchecks; `make volume-owners` prepares a fresh install
 - CI runs the shared workflows from nexus-packages, with a blocking dependency audit
-- **Breaking:** MySQL 8.4 LTS (from 8.0). Run `make mysql-grants` before the upgrade: it moves every user off `mysql_native_password`, which 8.4 no longer loads
+- **Breaking:** MySQL 8.4 LTS (from 8.0). 8.4 no longer loads `mysql_native_password`: check `SELECT user, host, plugin FROM mysql.user` before upgrading; such a user can't log in until `make mysql-grants` has run right after the switch
 
 ### Fixed
 
