@@ -17,11 +17,23 @@
 # an existing one. The mcp-gate's column-level user has its own script
 # (scripts/mysql-mcp-gate.sh) and is not touched here.
 #
+# With --accounts it prints the accounts it manages instead (user@host, one per
+# line), so scripts/mysql-grants.sh can flag every other one.
+#
 # Environment: KEYCLOAK_DB, KEYCLOAK_USER, KEYCLOAK_PW, NEXUS_<SVC>_DB_PW and
 # optionally MYSQL_ROOT_HOST.
 set -euo pipefail
 
 SERVICES=(user files sharing notifications todos vacations realtime meals mcp)
+
+if [ "${1:-}" = "--accounts" ]; then
+  echo "root@localhost"
+  if [ "${MYSQL_ROOT_HOST:-localhost}" = "%" ]; then echo "root@%"; fi
+  echo "${KEYCLOAK_USER:?set KEYCLOAK_USER in .env}@%"
+  for svc in "${SERVICES[@]}"; do echo "nexus_${svc}_user@%"; done
+  echo "nexus_mcp_gate@%" # scripts/mysql-mcp-gate.sh
+  exit 0
+fi
 
 # Data plus the DDL the migration tools issue: tables, columns, indexes and
 # foreign keys. No views, routines, triggers, events or temporary tables;

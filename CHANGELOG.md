@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format is based on
 - Rate limits on every API router (per IP and per user), with a higher shared-IP limit on the bearer routers and `mcp.<domain>`
 - Security headers on every router (HSTS, nosniff, Referrer-Policy, Permissions-Policy, framing)
 - mcp-gate gets the request body and its own MySQL user (`make mysql-mcp-gate`)
-- `make mysql-grants`: each service's MySQL user gets only its own schema, with the rights its migrations need; `make mysql-drop-retired` removes the schemas of retired services
+- `make mysql-grants`: each service's MySQL user gets only its own schema, with the rights its migrations need; `make mysql-drop-retired` removes the schemas of retired services and the legacy `nexus_sharing` user; `make mysql-grants` flags every account it doesn't manage
 
 ### Changed
 

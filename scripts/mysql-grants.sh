@@ -16,7 +16,17 @@ sql=$(./mysql/grants.sh)
 # Over the socket as root@localhost, the only root left afterwards.
 docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql mysql -u root <<<"$sql"
 
+# Every account and its plugin; one this setup doesn't create is flagged, so a
+# leftover or hand-made user shows up on every run (nothing is changed).
+managed=" $(./mysql/grants.sh --accounts | tr '\n' ' ') "
 docker exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql mysql -u root -N -e "
-  SELECT CONCAT(user, '@', host, ' (', plugin, ')') FROM mysql.user
+  SELECT user, host, plugin FROM mysql.user
   WHERE user NOT IN ('mysql.infoschema', 'mysql.session', 'mysql.sys')
-  ORDER BY user, host" | sed 's/^/[mysql-grants] /'
+  ORDER BY user, host" |
+  while IFS=$'\t' read -r user host plugin; do
+    if [[ $managed == *" $user@$host "* ]]; then
+      echo "[mysql-grants] $user@$host ($plugin)"
+    else
+      echo "[mysql-grants] UNMANAGED: $user@$host ($plugin)"
+    fi
+  done
