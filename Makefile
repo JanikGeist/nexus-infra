@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret mysql-grants mysql-drop-retired mysql-mcp-gatekeycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret mysql-grants mysql-drop-retired mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
 
 start: networks
 	docker compose up -d
