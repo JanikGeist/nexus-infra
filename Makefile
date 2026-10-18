@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
 
 start: networks
 	docker compose up -d
@@ -40,6 +40,25 @@ rabbitmq-users:
 # MCP_* and KEYCLOAK_ADMIN* from .env. Needs the cimd + resource-indicators features.
 keycloak-mcp:
 	@set -a && . ./.env && set +a && ./keycloak/scripts/mcp-realm.sh
+
+# Service-to-service tokens (TKT-125): one Keycloak client per service, who may
+# call whom, and which services may act as the user (token exchange). Idempotent;
+# run after keycloak-mcp and after every change in the script. Prints the secret
+# of a newly created client once: it goes into that service's .env (OIDC_CLIENT_SECRET).
+keycloak-services:
+	@set -a && . ./.env && set +a && ./keycloak/scripts/services-realm.sh
+
+# Prints one service's client secret again: make keycloak-service-secret SERVICE=nexus-files
+keycloak-service-secret:
+	@test -n "$(SERVICE)" || { echo "usage: make keycloak-service-secret SERVICE=<nexus-...>" >&2; exit 1; }
+	@set -a && . ./.env && set +a && \
+	  docker exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 \
+	    --realm master --user "$$KEYCLOAK_ADMIN" --password "$$KEYCLOAK_ADMIN_PASSWORD" >/dev/null 2>&1 && \
+	  id=$$(docker exec keycloak /opt/keycloak/bin/kcadm.sh get clients -r nexus -q clientId=$(SERVICE) --fields id,clientId | \
+	    python3 -c 'import json,sys; print(next((c["id"] for c in json.load(sys.stdin) if c["clientId"]==sys.argv[1]), ""))' $(SERVICE)) && \
+	  test -n "$$id" || { echo "no client $(SERVICE): run make keycloak-services" >&2; exit 1; } && \
+	  docker exec keycloak /opt/keycloak/bin/kcadm.sh get clients/$$id/client-secret -r nexus | \
+	    python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])'
 
 # Master realm (admin sign-in) onto the Tailscale admin URL (TKT-118). Idempotent;
 # run after a deploy that changes NEXUS_KEYCLOAK_ADMIN_URL. Reads KEYCLOAK_ADMIN*
