@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/release.sh`: releases a service by image digest on the VPS (check out the tag, pull, migrate in a one-off container, swap, smoke test) and rolls back to the previous release, automatically when the smoke test fails or by hand with `release.sh rollback`
+- `make test-release`: tests the release script against a fake docker, also in CI
+
 ## [1.7.0] - 2026-10-18
 
 ### Added
