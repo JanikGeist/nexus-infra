@@ -46,9 +46,10 @@ example() { value_of .env.example "$1"; }
 
 # --- live: MySQL root and service users -----------------------------------------
 if running mysql; then
-  if docker exec mysql mysql -h 127.0.0.1 -u root -p"$(example MYSQL_ROOT_PASSWORD)" \
+  # Over the socket: root@localhost is the only root since TKT-136.
+  if docker exec mysql mysql -u root -p"$(example MYSQL_ROOT_PASSWORD)" \
     -e "SELECT 1" >/dev/null 2>&1; then
-    report "MySQL root password (MYSQL_ROOT_PASSWORD; ALTER USER 'root'@'%' and 'root'@'localhost')"
+    report "MySQL root password (MYSQL_ROOT_PASSWORD; ALTER USER 'root'@'localhost')"
   fi
   for svc in user files sharing notifications todos vacations realtime meals mcp; do
     if docker exec mysql mysql -h 127.0.0.1 -u "nexus_${svc}_user" \

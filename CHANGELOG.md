@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-10-18
+
 ### Added
 
 - Published under the Apache License 2.0, with NOTICE, SECURITY.md, CONTRIBUTING.md, a README and this changelog
@@ -13,6 +15,7 @@ All notable changes to this project are documented here. The format is based on
 - Rate limits on every API router (per IP and per user), with a higher shared-IP limit on the bearer routers and `mcp.<domain>`
 - Security headers on every router (HSTS, nosniff, Referrer-Policy, Permissions-Policy, framing)
 - mcp-gate gets the request body and its own MySQL user (`make mysql-mcp-gate`)
+- `make mysql-grants`: each service's MySQL user gets only its own schema, with the rights its migrations need; `make mysql-drop-retired` removes the schemas of retired services and the legacy `nexus_sharing` user; `make mysql-grants` flags every account it doesn't manage
 
 ### Changed
 
@@ -20,9 +23,11 @@ All notable changes to this project are documented here. The format is based on
 - One internal backend network per app instead of the flat `nexus-net`
 - Pinned images, no capabilities, non-root where possible, healthchecks; `make volume-owners` prepares a fresh install
 - CI runs the shared workflows from nexus-packages, with a blocking dependency audit
+- **Breaking:** MySQL 8.4 LTS (from 8.0). 8.4 no longer loads `mysql_native_password`: check `SELECT user, host, plugin FROM mysql.user` before upgrading; such a user can't log in until `make mysql-grants` has run right after the switch
 
 ### Fixed
 
+- `scripts/backup.sh` works without root: backups go to `~/nexus-backups` (was `/opt/nexus/backups`), and a failed or cut-off dump exits 1 instead of being kept as a backup
 - Tailscale keeps only `NET_ADMIN` and `NET_RAW`
 - `services-realm.sh` works on a realm without the AI connector
 
@@ -31,6 +36,7 @@ All notable changes to this project are documented here. The format is based on
 - Only `docker-api-proxy` mounts the Docker socket, read-only for Alloy; Traefik uses the file provider alone
 - The access token goes only to the platform's services, not to Home Assistant, Grafana or RabbitMQ
 - Encoded slashes in paths are refused in production
+- MySQL users lose `ALL PRIVILEGES` and keep data and migration rights on their own schema; root logs in only locally
 
 ## [1.6.3] - 2026-10-09
 
@@ -235,7 +241,8 @@ All notable changes to this project are documented here. The format is based on
 - Pass HA upstream env vars to Traefik container
 - Stop sourcing .env in backfill script
 
-[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.3...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.3...v1.7.0
 [1.6.3]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.0...v1.6.1

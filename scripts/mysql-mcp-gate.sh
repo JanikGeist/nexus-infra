@@ -9,8 +9,10 @@
 set -euo pipefail
 
 : "${MYSQL_ROOT_PASSWORD:?}" "${NEXUS_MCP_GATE_DB_PW:?set NEXUS_MCP_GATE_DB_PW in .env}"
-# SQL string literal: double every single quote.
-pw=${NEXUS_MCP_GATE_DB_PW//\'/\'\'}
+# SQL string literal: escape backslashes (MySQL reads them as escapes), then
+# double every single quote.
+pw=${NEXUS_MCP_GATE_DB_PW//\\/\\\\}
+pw=${pw//\'/\'\'}
 
 docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql mysql -u root <<SQL
 CREATE USER IF NOT EXISTS 'nexus_mcp_gate'@'%' IDENTIFIED BY '$pw';
