@@ -54,6 +54,16 @@ volume_of() {
   echo "$volume"
 }
 
+# nexus-user's avatars volume. Its container has no fixed name, so the volume is
+# found by the label compose puts on it.
+avatar_volume() {
+  local volumes
+  volumes=$(docker volume ls -q --filter label=com.docker.compose.volume=avatar-storage)
+  [ -n "$volumes" ] || die "no avatar-storage volume (nexus-user) on this host"
+  [ "$(wc -l <<<"$volumes")" -eq 1 ] || die "more than one avatar-storage volume: $volumes"
+  echo "$volumes"
+}
+
 # restic_run [docker run options…] -- <restic arguments…>
 # Runs restic in its container as root, so it reads every volume whatever its
 # owner; the password file and the repository come in as mounts, credentials
@@ -75,6 +85,15 @@ restic_run() {
     run+=(-e "RESTIC_REPOSITORY=$BACKUP_RESTIC_REPOSITORY")
   fi
   [ -z "$BACKUP_RESTIC_ENV_FILE" ] || run+=(--env-file "$BACKUP_RESTIC_ENV_FILE")
-  [ -z "$BACKUP_SSH_DIR" ] || run+=(-v "$BACKUP_SSH_DIR:/root/.ssh:ro")
-  docker run "${run[@]}" "${opts[@]}" "$RESTIC_IMAGE" "$@"
+  if [ -z "$BACKUP_SSH_DIR" ]; then
+    docker run "${run[@]}" "${opts[@]}" "$RESTIC_IMAGE" "$@"
+    return
+  fi
+  # ssh runs as root in the container and refuses a config or key owned by
+  # someone else ("Bad owner"), so the deploy user's directory is copied into a
+  # root-owned /root/.ssh first.
+  # shellcheck disable=SC2016 # $@ belongs to the container's shell
+  docker run "${run[@]}" -v "$BACKUP_SSH_DIR:/ssh-src:ro" --entrypoint /bin/sh "${opts[@]}" "$RESTIC_IMAGE" \
+    -c 'cp -r /ssh-src /root/.ssh && chown -R root:root /root/.ssh && chmod -R go-rwx /root/.ssh && exec restic "$@"' \
+    restic "$@"
 }

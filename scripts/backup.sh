@@ -6,11 +6,18 @@
 # What goes in one snapshot (paths inside the snapshot):
 #   /backup/mysql/nexus.sql.gz          mysqldump --all-databases (every service and Keycloak)
 #   /backup/rabbitmq/definitions.json.gz  topology, users (password hashes), permissions
-#   /backup/minio                       the minio-data volume (all uploaded files)
+#   /backup/minio                       the minio-data volume (all uploaded files), without
+#                                       MinIO's own scratch space .minio.sys/tmp
+#   /backup/avatars                     nexus-user's avatar-storage volume
 #   /backup/state/ntfy, …/grafana       their volumes, copied while the container is paused
 #                                       for a moment (SQLite files, so the copy is consistent)
 #   /backup/env/<repo>.env              every checkout's .env next to nexus-infra (secrets)
-# Not backed up: Loki logs (30-day retention), Redis sessions (users sign in again).
+# Not backed up: Loki logs (30-day retention), Redis sessions (users sign in again),
+# Tailscale state (a new VPS signs in again) and Traefik's acme.json (re-issued).
+#
+# The stores are read one after another, so a snapshot isn't one point in time:
+# the dump is taken seconds to minutes before MinIO is read, and a file uploaded
+# or deleted in between is an orphan object or a missing file after a restore.
 #
 # The dump and the definitions are also kept as plain files in BACKUP_DIR for
 # RETAIN_DAYS, as before: the quick way back after a bad migration.
@@ -30,7 +37,10 @@
 #   BACKUP_APPS_DIR              where the repo checkouts live (default: this repo's parent)
 #
 # Any failure exits 1, so cron logs it; a failed or cut-off dump is never kept,
-# and the ntfy and Grafana containers are always unpaused again.
+# and the ntfy and Grafana containers are always unpaused again. A second run
+# while one is going (cron and `make backup`) stops at once: they would share
+# the staging volume. restic's exit 3 (some file vanished while it was read; the
+# snapshot is still written) is a warning, not a failure.
 
 set -euo pipefail
 
@@ -51,6 +61,8 @@ require_restic_password
 # Dumps hold every user's data and the password hashes: owner-only.
 umask 077
 mkdir -p "$BACKUP_DIR"
+exec 9>"$BACKUP_DIR/.backup.lock"
+flock -n 9 || die "another backup is running (lock $BACKUP_DIR/.backup.lock)"
 
 log "Starting backup → $BACKUP_FILE"
 
@@ -85,6 +97,7 @@ log "RabbitMQ definitions: $RABBITMQ_FILE"
 ntfy_volume=$(volume_of ntfy /var/cache/ntfy)
 grafana_volume=$(volume_of grafana /var/lib/grafana)
 minio_volume=$(volume_of minio /data)
+avatars_volume=$(avatar_volume)
 docker volume create "$STAGE_VOLUME" >/dev/null
 paused=()
 unpause() { [ "${#paused[@]}" -eq 0 ] || docker unpause "${paused[@]}" >/dev/null || true; }
@@ -112,13 +125,20 @@ done
 [ "${#env_mounts[@]}" -gt 0 ] || die "no .env files found under $APPS_DIR"
 
 log "restic backup → $(repository_label)"
+rc=0
 restic_run \
   -v "$BACKUP_FILE:/backup/mysql/nexus.sql.gz:ro" \
   -v "$RABBITMQ_FILE:/backup/rabbitmq/definitions.json.gz:ro" \
   -v "$minio_volume:/backup/minio:ro" \
+  -v "$avatars_volume:/backup/avatars:ro" \
   -v "$STAGE_VOLUME:/backup/state:ro" \
   "${env_mounts[@]}" \
-  -- backup --host "$BACKUP_HOST" --tag nexus /backup
+  -- backup --host "$BACKUP_HOST" --tag nexus --exclude /backup/minio/.minio.sys/tmp /backup || rc=$?
+case "$rc" in
+  0) ;;
+  3) log "WARN: restic could not read some files (they changed or vanished while it read them); the snapshot was written" ;;
+  *) die "restic backup failed (exit $rc)" ;;
+esac
 # The staged copy has done its job; don't keep a second copy of it lying around.
 docker run --rm -v "$STAGE_VOLUME:/stage" "$BUSYBOX" sh -c 'rm -rf /stage/ntfy /stage/grafana'
 log "restic: forgetting old snapshots (7 daily, 4 weekly, 6 monthly)"

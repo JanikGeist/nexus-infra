@@ -192,9 +192,12 @@ that something happened, or asking for work that can finish later, use the broke
 
 `make backup` (`scripts/backup.sh`, nightly at 03:00 from the deploy user's crontab; RPO 24 h, RTO 4 h)
 puts everything a lost VPS would take with it into one **encrypted restic snapshot**: the MySQL dump
-(every service and Keycloak), the RabbitMQ definitions, the MinIO, ntfy and Grafana volumes (ntfy and
-Grafana copied while paused for a moment, they are SQLite) and every checkout's `.env`. Loki logs and
-Redis sessions are left out. restic runs as a pinned container, so it reads the volumes without root.
+(every service and Keycloak), the RabbitMQ definitions, the MinIO, nexus-user avatar, ntfy and Grafana
+volumes (ntfy and Grafana copied while paused for a moment, they are SQLite) and every checkout's `.env`.
+Loki logs, Redis sessions, Tailscale state (sign in again) and `acme.json` (re-issued) are left out.
+restic runs as a pinned container, so it reads the volumes without root. One run at a time (a lock in
+`~/nexus-backups`); restic's exit 3 (a file vanished while read) is only a warning. The stores are read
+one after another, so a restore can hold a few orphan objects or missing files from the minutes between.
 
 - Retention: 7 daily, 4 weekly, 6 monthly snapshots; on Sundays `restic check` reads 5 % of the data.
   The plain dump and definitions also stay in `~/nexus-backups` for `RETAIN_DAYS` (7).
@@ -204,9 +207,11 @@ Redis sessions are left out. restic runs as a pinned container, so it reads the 
   `BACKUP_RESTIC_ENV_FILE` for its credentials).
 - `make backup-init` once, `make backup-snapshots`, `make backup-check`.
 - `make restore [SNAPSHOT=<id>]` shows what it would do; `YES=--yes` restores into the running stack
-  (`scripts/restore.sh`): stops everything that uses the data, replaces the volumes, imports the dump and
-  the definitions with this stack's passwords, starts everything again, and writes the snapshot's `.env`
-  files to a new folder (never over the live ones).
+  (`scripts/restore.sh`): stops everything that uses the data, replaces the volumes, drops every
+  non-system schema and imports the dump and the definitions with this stack's passwords, starts
+  Keycloak, MinIO, ntfy and Grafana and then the apps one at a time, and writes the snapshot's `.env`
+  files to a new folder (never over the live ones). After restoring a snapshot older than the deployed
+  images, redeploy the current tags so their migrations run again.
 - `make test-backup` tests both scripts against a fake docker (also in CI).
 - **Local `prisma migrate dev`** needs a shadow database, which a service user can't create. Run it
   with root's URL against the dev stack (needs `MYSQL_ROOT_HOST=%`):

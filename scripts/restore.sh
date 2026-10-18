@@ -9,13 +9,18 @@
 #   1. the snapshot is restored into a scratch volume (nothing live is touched yet)
 #   2. every running container that reads or writes the restored data is stopped:
 #      everything except mysql, rabbitmq and the stateless edge (KEEP below)
-#   3. the minio, ntfy and Grafana volumes are replaced by the snapshot's copies
-#   4. the MySQL dump is imported; root keeps *this* stack's password (the dump
-#      carries the old one), then `make mysql-grants` gives every service user its
-#      password from this stack's .env again
+#   3. the minio, ntfy, Grafana and nexus-user avatar volumes are replaced by the
+#      snapshot's copies
+#   4. every non-system MySQL schema is dropped (a dump never drops a schema, so a
+#      table created after the snapshot would survive and its migration couldn't
+#      run again), then the dump is imported; root keeps *this* stack's password
+#      (the dump carries the old one), then `make mysql-grants` gives every service
+#      user its password from this stack's .env again
 #   5. the RabbitMQ definitions are imported, then `make rabbitmq-users` (passwords
 #      from this .env again)
-#   6. the stopped containers are started again
+#   6. the stopped containers are started again, Keycloak, MinIO, ntfy and Grafana
+#      first, then the apps one at a time, each once it is healthy (all at once
+#      is the restart storm that got MySQL OOM-killed on the VPS, 2026-10-18)
 #   7. the snapshot's .env files are written to --env-dir (default
 #      ~/nexus-restore-env-<timestamp>, mode 700), never over the live ones:
 #      on a new VPS copy them into place before starting the services
@@ -23,6 +28,8 @@
 #
 # Deleted users come back with a restore: a user who deleted their account
 # after the snapshot is in the restored data again (see the runbook; TKT-167).
+# A snapshot older than the deployed images: redeploy the current tags afterwards,
+# so their migrations run again on the restored schema (expand-only, TKT-139).
 
 set -euo pipefail
 
@@ -36,6 +43,7 @@ die() { echo "[restore] ERROR: $*" >&2; exit 1; }
 RESTORE_VOLUME=nexus-restore
 # Containers that keep running: the two being restored into, and the edge that
 # holds no restored data.
+FIRST=" keycloak minio ntfy grafana "
 KEEP=" mysql rabbitmq traefik redis loki alloy docker-api-proxy oauth2-proxy oauth2-proxy-bearer tailscale "
 
 snapshot=latest
@@ -50,6 +58,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [[ "$snapshot" =~ ^(latest|[0-9a-f]{8,64})$ ]] || die "not a snapshot id: $snapshot"
+# Absolute, or docker would take it for a named volume instead of a bind mount.
+env_dir=$(realpath -m "$env_dir")
 
 load_backup_config
 [[ -n "$MYSQL_ROOT_PASSWORD" ]] || die "MYSQL_ROOT_PASSWORD is not set (environment or $INFRA_DIR/.env)"
@@ -74,6 +84,7 @@ fi
 minio_volume=$(volume_of minio /data)
 ntfy_volume=$(volume_of ntfy /var/cache/ntfy)
 grafana_volume=$(volume_of grafana /var/lib/grafana)
+avatars_volume=$(avatar_volume)
 
 docker volume rm -f "$RESTORE_VOLUME" >/dev/null
 docker volume create "$RESTORE_VOLUME" >/dev/null
@@ -82,7 +93,7 @@ log "restoring snapshot $snapshot into the scratch volume"
 restic_run -v "$RESTORE_VOLUME:/restore" -- \
   restore "$snapshot" --host "$BACKUP_HOST" --tag nexus --target /restore
 in_restore() { docker run --rm -i -v "$RESTORE_VOLUME:/r:ro" "$BUSYBOX" "$@"; }
-for path in mysql/nexus.sql.gz rabbitmq/definitions.json.gz minio state/ntfy state/grafana env; do
+for path in mysql/nexus.sql.gz rabbitmq/definitions.json.gz minio avatars state/ntfy state/grafana env; do
   in_restore test -e "/r/backup/$path" || die "the snapshot has no /backup/$path"
 done
 
@@ -94,7 +105,7 @@ fi
 trap 'docker volume rm -f "$RESTORE_VOLUME" >/dev/null 2>&1 || true
       echo "[restore] FAILED; stopped containers were not restarted: ${stop[*]:-}" >&2' EXIT
 
-for pair in "$minio_volume:minio" "$ntfy_volume:state/ntfy" "$grafana_volume:state/grafana"; do
+for pair in "$minio_volume:minio" "$avatars_volume:avatars" "$ntfy_volume:state/ntfy" "$grafana_volume:state/grafana"; do
   volume=${pair%%:*}
   path=${pair#*:}
   log "replacing volume $volume"
@@ -102,15 +113,21 @@ for pair in "$minio_volume:minio" "$ntfy_volume:state/ntfy" "$grafana_volume:sta
     sh -c "find /dst -mindepth 1 -delete && cp -a /r/backup/$path/. /dst/"
 done
 
+mysql_root() { docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql mysql -u root "$@"; }
+schemas=$(mysql_root -N -e "SELECT schema_name FROM information_schema.schemata
+  WHERE schema_name NOT IN ('mysql', 'sys', 'information_schema', 'performance_schema')" </dev/null)
+for schema in $schemas; do
+  log "dropping schema $schema"
+  mysql_root -e "DROP DATABASE \`$schema\`" </dev/null
+done
 log "importing the MySQL dump"
-in_restore cat /r/backup/mysql/nexus.sql.gz | gunzip |
-  docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql mysql -u root
+in_restore cat /r/backup/mysql/nexus.sql.gz | gunzip | mysql_root
 # The dump replaced the grant tables, but MySQL still runs on the ones in memory
 # until FLUSH PRIVILEGES, so this stack's root password still works here: set it
 # on the restored root accounts before reloading them.
 pw=${MYSQL_ROOT_PASSWORD//\\/\\\\}
 pw=${pw//\'/\'\'}
-docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql mysql -u root <<SQL
+mysql_root <<SQL
 ALTER USER IF EXISTS 'root'@'localhost' IDENTIFIED BY '$pw';
 ALTER USER IF EXISTS 'root'@'%' IDENTIFIED BY '$pw';
 FLUSH PRIVILEGES;
@@ -122,10 +139,24 @@ in_restore cat /r/backup/rabbitmq/definitions.json.gz | gunzip |
   docker exec -i rabbitmq sh -c 'cat > /tmp/definitions.json && rabbitmqctl -q import_definitions /tmp/definitions.json; rc=$?; rm -f /tmp/definitions.json; exit $rc'
 make -C "$INFRA_DIR" --no-print-directory rabbitmq-users
 
-if [ "${#stop[@]}" -gt 0 ]; then
-  log "starting: ${stop[*]}"
-  docker start "${stop[@]}" >/dev/null
-fi
+# Healthy, or running if it has no health check; gives up after 2 minutes.
+wait_ready() {
+  local state
+  for _ in $(seq 1 "${RESTORE_WAIT_TRIES:-60}"); do
+    state=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$1")
+    case "$state" in healthy | running) return 0 ;; esac
+    sleep 2
+  done
+  log "WARN: $1 is not healthy after 2 minutes ($state); going on"
+}
+ordered=()
+for name in "${stop[@]}"; do [[ "$FIRST" != *" $name "* ]] || ordered+=("$name"); done
+for name in "${stop[@]}"; do [[ "$FIRST" == *" $name "* ]] || ordered+=("$name"); done
+for name in "${ordered[@]}"; do
+  log "starting $name"
+  docker start "$name" >/dev/null
+  wait_ready "$name"
+done
 trap 'docker volume rm -f "$RESTORE_VOLUME" >/dev/null 2>&1 || true' EXIT
 
 (umask 077 && mkdir -p "$env_dir")
