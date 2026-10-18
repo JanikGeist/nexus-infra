@@ -7,18 +7,18 @@ Local infra stack for Nexus: Traefik routing, MySQL, Keycloak, and ForwardAuth p
 
 ## Quickstart
 1) Copy envs: `cp .env.example .env` and tweak values (DB creds, HMAC secret, issuer/audience).
-2) Start the stack: `make volume-owners`. It runs `docker compose up -d` and hands the data volumes to the non-root users the containers run as; on a fresh install MinIO and ntfy crash-loop on a plain `docker compose up -d`.
-3) Watch logs if needed: `docker compose logs -f traefik`.
+2) Set `DOCKER_SOCKET_GID` in `.env` (`stat -c %g /var/run/docker.sock`).
+3) Start the stack: `make volume-owners`. It creates the shared networks (`make networks`), runs `docker compose up -d` and hands the data volumes to the non-root users the containers run as; on a fresh install MinIO and ntfy crash-loop on a plain `docker compose up -d`.
+4) Watch logs if needed: `docker compose logs -f traefik`.
 
 Exposed hostnames (via Traefik):
-- `traefik.localhost` → Traefik dashboard
 - `core.localhost` → nexus-core (ForwardAuth enabled)
 - `frontend.localhost` → Nuxt dev server
 
 TLS is pre-wired with a `websecure` entrypoint in configs but left disabled until certs are mounted.
 
 ## Smoke checks
-- Dashboard: open `http://traefik.localhost`.
+- Dashboard (dev only): open `http://localhost:8080/dashboard/`.
 
 ## Keycloak seed (realm `nexus`)
 - Admin console: `http://localhost:8082` (user/pass from `.env`: `KEYCLOAK_ADMIN`/`KEYCLOAK_ADMIN_PASSWORD`; defaults `admin`/`admin`). Compose passes them as `KC_BOOTSTRAP_ADMIN_*`, which only create the master admin on an empty database.
@@ -27,12 +27,39 @@ TLS is pre-wired with a `websecure` entrypoint in configs but left disabled unti
   - `nexus-frontend` (public PKCE): redirect URIs `http://frontend.localhost/login-callback`, `http://localhost:3000/login-callback`; web origins `http://frontend.localhost`, `http://localhost:3000`.
   - `nexus-core` (confidential): client secret `nexus-core-secret`, standard flow + direct access enabled.
 
+## Networks
+
+No flat shared network (TKT-126). Each container is only on the networks it needs:
+
+| Network | Members | Notes |
+|---|---|---|
+| `nexus-edge` | Traefik, oauth2-proxy, oauth2-proxy-bearer, Keycloak, ntfy, every app (nexus-user only via nexus-user-web) | What Traefik routes to, plus app-to-app calls |
+| `nexus-<app>-backend` | the app, MySQL, RabbitMQ; MinIO for files; Keycloak for user | Internal (no route out); one per app |
+| `sessions` | oauth2-proxy, Redis | Internal |
+| `logs` | Alloy, Loki, Grafana | Internal |
+| `docker-api` | Alloy, docker-api-proxy | Internal |
+| `broker-admin` | Traefik, RabbitMQ | Internal; the management UI |
+| `grafana-edge` | Traefik, Grafana | Fixed subnet for Grafana's auth-proxy whitelist |
+| `keycloak-db` | Keycloak, MySQL | Also carries MySQL's loopback-published port |
+
+`nexus-edge` and the backend networks are shared with the app repos, so they are external:
+`scripts/networks.sh` (`make networks`, part of `make start` and the deploy) creates them. It
+also attaches app containers still running from an older compose file, so they keep working
+until their own deploy.
+
+Only `docker-api-proxy` mounts the Docker socket. It answers only Alloy, with the read-only
+calls log collection needs. Traefik reads its routes from `traefik/dynamic/` alone (file
+provider) and runs as an unprivileged user, like Alloy.
+
+A new app gets its backend network in `scripts/networks.sh` and on MySQL and RabbitMQ in
+`docker-compose.yml`, and puts itself on `nexus-edge` and that network in its own compose file.
+
 ## Logging (Loki + Alloy + Grafana)
 
 All container logs are collected centrally and viewed in Grafana behind SSO:
 
-- **Alloy** (`alloy/config.alloy`) tails every container's stdout via the Docker socket
-  (read-only) and labels each line with `container` / `compose_service` / `compose_project`.
+- **Alloy** (`alloy/config.alloy`) tails every container's stdout through `docker-api-proxy`
+  and labels each line with `container` / `compose_service` / `compose_project`.
 - **Loki** (`loki/loki-config.yml`) stores and indexes logs; 30-day retention, internal-only.
 - **Grafana** (`grafana/provisioning/`) displays them — a provisioned "Service Logs" dashboard
   plus Explore. It sits behind the Traefik `oauth2-auth-admin` gate (**ROLE_ADMIN only** — logs
@@ -57,7 +84,8 @@ Services exchange events and commands asynchronously through RabbitMQ 4 (`rabbit
 thumb: if the caller needs the answer to reply to the user, keep HTTP; if it is informing others
 that something happened, or asking for work that can finish later, use the broker.
 
-- **Internal only.** AMQP is reachable as `rabbitmq:5672` on `nexus-net`; no port is published.
+- **Internal only.** AMQP is reachable as `rabbitmq:5672` on each app's backend network
+  (`nexus-<app>-backend`); no port is published.
   Services connect with `AMQP_URL=amqp://<service>:<password>@rabbitmq:5672/nexus`.
 - **Topology** (`rabbitmq/definitions.json`, loaded at boot), vhost `nexus`:
   - `nexus.events`: topic exchange for facts, routing key `<service>.<aggregate>.<event>`
@@ -92,5 +120,5 @@ that something happened, or asking for work that can finish later, use the broke
 
 ## Config reference
 - Compose: `docker-compose.yml` (Traefik, MySQL 8, Keycloak 26, app stubs).
-- Traefik static: `traefik/traefik.yml` (dashboard, entrypoints).
+- Traefik static: `traefik/traefik.yml` (dev dashboard, entrypoints, file provider).
 - Traefik dynamic: `traefik/dynamic/routers.yml` (host routing) and `traefik/dynamic/middlewares.yml` (ForwardAuth to `http://nexus-core:8000/auth/forward`, header strip middleware).

@@ -11,28 +11,38 @@
 # owned correctly it is a quick scan that stops nothing.
 # A container that doesn't exist yet is skipped: on a fresh install, run
 # `make volume-owners`, which calls this again after the first start.
+# TKT-126 added alloy and traefik, which ran as root until then because they
+# read the Docker socket. Traefik's /letsencrypt is a bind mount in production
+# only, so it is optional: skipped where the container has no such mount.
 set -euo pipefail
 
 BUSYBOX="busybox:1.37@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e"
 
-# container  mount point in the container  uid:gid it runs as (docker-compose.yml)
+# container  mount point in the container  uid:gid it runs as (docker-compose.yml)  [optional]
 VOLUMES="
-redis     /data              999:1000
-rabbitmq  /var/lib/rabbitmq  100:101
-ntfy      /var/cache/ntfy    65534:65534
-minio     /data              1000:1000
-mysql     /var/lib/mysql     999:999
+redis     /data                999:1000
+rabbitmq  /var/lib/rabbitmq    100:101
+ntfy      /var/cache/ntfy      65534:65534
+minio     /data                1000:1000
+mysql     /var/lib/mysql       999:999
+alloy     /var/lib/alloy/data  473:473
+traefik   /letsencrypt         65534:65534  optional
 "
 
-echo "$VOLUMES" | while read -r container mount owner; do
+echo "$VOLUMES" | while read -r container mount owner optional; do
   [ -n "$container" ] || continue
   if ! docker inspect "$container" >/dev/null 2>&1; then
     echo "$container: no such container, skipped"
     continue
   fi
+  # A named volume by its name, a bind mount by its host path.
   volume=$(docker inspect "$container" \
-    --format "{{range .Mounts}}{{if eq .Destination \"$mount\"}}{{.Name}}{{end}}{{end}}")
+    --format "{{range .Mounts}}{{if eq .Destination \"$mount\"}}{{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}}{{end}}{{end}}")
   if [ -z "$volume" ]; then
+    if [ -n "$optional" ]; then
+      echo "$container: no mount at $mount, skipped"
+      continue
+    fi
     echo "$container: no volume at $mount, skipped" >&2
     exit 1
   fi

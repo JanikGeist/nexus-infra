@@ -29,7 +29,7 @@ services:
       # Override: mount production traefik config (ACME + HTTPS redirect + no dashboard)
       - ./traefik/traefik.prod.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Owned by Traefik's user (65534), see scripts/volume-owners.sh.
       - ./letsencrypt:/letsencrypt
     environment:
       NEXUS_DOMAIN: ${NEXUS_DOMAIN}
@@ -42,9 +42,6 @@ services:
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${ACME_EMAIL}
       NEXUS_HA_UPSTREAM: ${NEXUS_HA_UPSTREAM}
       NEXUS_HA_DOMAIN: ${NEXUS_HA_DOMAIN}
-    labels:
-      # Disable the dev dashboard router in production
-      - "traefik.enable=false"
 
   keycloak:
     # Production mode: TLS termination by Traefik (http-enabled=true for internal traffic)
@@ -96,10 +93,6 @@ services:
       TS_HOSTNAME: nexus-vps
       TS_USERSPACE: "false"
     restart: unless-stopped
-
-networks:
-  nexus-net:
-    external: true
 
 volumes:
   tailscale-state:

@@ -1,10 +1,11 @@
 // Grafana Alloy — collects logs from every Docker container on the host and
-// ships them to Loki. Reads the Docker socket (read-only), the same access
-// pattern Traefik already uses. Promtail's supported successor.
+// ships them to Loki. Reads the Docker API through docker-api-proxy, which
+// only allows listing and inspecting containers and reading their logs
+// (TKT-126). Promtail's supported successor.
 
 // Discover all containers via the Docker Engine API.
 discovery.docker "containers" {
-	host = "unix:///var/run/docker.sock"
+	host = "tcp://docker-api-proxy:2375"
 }
 
 // Map Docker metadata onto stable Loki labels.
@@ -31,7 +32,7 @@ discovery.relabel "containers" {
 
 // Tail container stdout/stderr and forward to Loki.
 loki.source.docker "containers" {
-	host       = "unix:///var/run/docker.sock"
+	host       = "tcp://docker-api-proxy:2375"
 	targets    = discovery.relabel.containers.output
 	labels     = {"job" = "docker"}
 	forward_to = [loki.write.default.receiver]

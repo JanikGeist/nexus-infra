@@ -1,7 +1,12 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access check-default-secrets volume-owners
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
 
-start:
+start: networks
 	docker compose up -d
+
+# The Docker networks shared with the app repos (nexus-edge, one backend per
+# app; TKT-126). Every repo's compose file needs them; idempotent.
+networks:
+	@./scripts/networks.sh
 
 stop:
 	docker compose down
@@ -42,6 +47,12 @@ keycloak-mcp:
 keycloak-admin-access:
 	@set -a && . ./.env && set +a && ./keycloak/scripts/admin-access.sh
 
+# Audience nexus-api on browser-session access tokens (TKT-126): every service
+# requires it. Idempotent; run once per realm, at least 5 min before the first
+# service that requires the token goes live.
+keycloak-api-audience:
+	@set -a && . ./.env && set +a && ./keycloak/scripts/api-audience.sh
+
 # Read-only: reports credentials still at a value published in this repo (TKT-119).
 check-default-secrets:
 	@./scripts/check-default-secrets.sh
@@ -51,7 +62,7 @@ check-default-secrets:
 # on a fresh install MinIO's and ntfy's new volumes are created root-owned by
 # the first up -d (their images have no such directory), and the second pass
 # fixes them. The deploy runs the script once before its up -d; idempotent.
-volume-owners:
+volume-owners: networks
 	@./scripts/volume-owners.sh
 	docker compose up -d
 	@./scripts/volume-owners.sh
