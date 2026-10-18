@@ -157,18 +157,22 @@ pin_image() {
 # Records <tag> <image> as current, the old current as previous, and removes
 # the image that drops out (the one before the previous).
 record() {
-  local tag=$1 image=$2 old_tag old_image dropped_tag dropped_image
+  local tag=$1 image=$2 old_tag old_image dropped_tag dropped_image shifted=""
   mkdir -p "$STATE"
   if [ -f "$STATE/previous" ]; then
     read -r dropped_tag dropped_image <"$STATE/previous"
   fi
   if [ -f "$STATE/current" ]; then
     read -r old_tag old_image <"$STATE/current"
-    [ "$old_image" = "$image" ] || echo "$old_tag $old_image" >"$STATE/previous"
+    # Re-recording the current release (a re-run) leaves previous, and its image, alone.
+    if [ "$old_image" != "$image" ]; then
+      echo "$old_tag $old_image" >"$STATE/previous"
+      shifted=1
+    fi
   fi
   echo "$tag $image" >"$STATE/current"
   pin_image "$image"
-  if [ -n "${dropped_image:-}" ] && [ "$dropped_image" != "$image" ] \
+  if [ -n "$shifted" ] && [ -n "${dropped_image:-}" ] && [ "$dropped_image" != "$image" ] \
     && [ "$dropped_image" != "${old_image:-}" ]; then
     remove_image "$dropped_tag" "$dropped_image"
   fi
