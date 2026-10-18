@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret backup mysql-grants mysql-drop-retired mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks test-release
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret backup mysql-grants mysql-drop-retired mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks test-release test-backup backup-init backup-snapshots backup-check restore
 
 start: networks
 	docker compose up -d
@@ -65,6 +65,21 @@ keycloak-service-secret:
 backup:
 	@./scripts/backup.sh
 
+# The encrypted restic repository of `make backup` (TKT-140): create it once,
+# list or verify its snapshots, and restore one (SNAPSHOT=<id>, default latest;
+# YES=--yes to really do it, otherwise a dry run).
+backup-init:
+	@./scripts/backup-admin.sh init
+
+backup-snapshots:
+	@./scripts/backup-admin.sh snapshots
+
+backup-check:
+	@./scripts/backup-admin.sh check
+
+restore:
+	@./scripts/restore.sh --snapshot $(or $(SNAPSHOT),latest) $(YES)
+
 # Every service's MySQL user: its password from .env, rights on its own schema
 # only; drops root@'%' (TKT-136). Idempotent; also run before a MySQL upgrade.
 mysql-grants:
@@ -110,3 +125,7 @@ volume-owners: networks
 # scripts/release.sh (releases a service by image digest, TKT-139) against a fake docker.
 test-release:
 	@./tests/release-test.sh
+
+# scripts/backup.sh and restore.sh (TKT-140) against a fake docker.
+test-backup:
+	@./tests/backup-test.sh
