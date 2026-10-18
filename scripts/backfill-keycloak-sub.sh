@@ -55,6 +55,8 @@ COLUMNS=(
   "nexus_notifications WebPushSubscription userId"
 )
 
+# Callers pass extra mysql flags only sometimes; SQL comes on stdin.
+# shellcheck disable=SC2120
 run_sql() {
   docker exec -i mysql mysql -u root -p"${MYSQL_ROOT_PASSWORD}" --batch --skip-column-names "$@"
 }

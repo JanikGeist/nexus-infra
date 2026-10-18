@@ -1,0 +1,37 @@
+name: CI / Deploy
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+# PR runs of the same branch replace each other; tag runs never cancel.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    uses: JanikGeist/nexus-packages/.github/workflows/infra-lint.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0
+    permissions:
+      contents: read
+
+  secret-scan:
+    uses: JanikGeist/nexus-packages/.github/workflows/secret-scan.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0
+    permissions:
+      contents: read
+
+  deploy:
+    needs: lint
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    uses: JanikGeist/nexus-packages/.github/workflows/deploy.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0
+    permissions:
+      packages: read
+    with:
+      commands: |
+        docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans
+        docker image prune -f
+    secrets: inherit
