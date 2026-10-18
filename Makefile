@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access check-default-secrets
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-admin-access check-default-secrets volume-owners
 
 start:
 	docker compose up -d
@@ -45,3 +45,14 @@ keycloak-admin-access:
 # Read-only: reports credentials still at a value published in this repo (TKT-119).
 check-default-secrets:
 	@./scripts/check-default-secrets.sh
+
+# Hands the data volumes of redis, rabbitmq, ntfy, minio and mysql to the
+# non-root users they run as since TKT-132, then starts the stack. Two passes:
+# on a fresh install MinIO's and ntfy's new volumes are created root-owned by
+# the first up -d (their images have no such directory), and the second pass
+# fixes them. The deploy runs the script once before its up -d; idempotent.
+volume-owners:
+	@./scripts/volume-owners.sh
+	docker compose up -d
+	@./scripts/volume-owners.sh
+	docker compose up -d

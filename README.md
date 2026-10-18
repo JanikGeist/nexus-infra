@@ -7,7 +7,7 @@ Local infra stack for Nexus: Traefik routing, MySQL, Keycloak, and ForwardAuth p
 
 ## Quickstart
 1) Copy envs: `cp .env.example .env` and tweak values (DB creds, HMAC secret, issuer/audience).
-2) Start the stack: `docker compose up -d` (or `docker compose up -d traefik mysql keycloak` to skip app builds).
+2) Start the stack: `make volume-owners`. It runs `docker compose up -d` and hands the data volumes to the non-root users the containers run as; on a fresh install MinIO and ntfy crash-loop on a plain `docker compose up -d`.
 3) Watch logs if needed: `docker compose logs -f traefik`.
 
 Exposed hostnames (via Traefik):

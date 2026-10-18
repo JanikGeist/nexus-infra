@@ -2,6 +2,9 @@ api:
   dashboard: true
 
 entryPoints:
+  # Healthcheck only (traefik healthcheck --ping); not published.
+  ping:
+    address: ":8082"
   web:
     address: ":80"
     http:
@@ -12,6 +15,9 @@ entryPoints:
     http:
       encodedCharacters:
         allowEncodedSlash: true
+
+ping:
+  entryPoint: ping
 
 providers:
   docker:
