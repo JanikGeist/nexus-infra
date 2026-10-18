@@ -69,7 +69,7 @@ apps="$dir/apps"
 mkdir -p "$apps/nexus-todos" "$apps/nexus-infra"
 echo "SECRET=1" >"$apps/nexus-todos/.env"
 echo "SECRET=2" >"$apps/nexus-infra/.env"
-printf 'pw\n' >"$dir/password"
+printf 'restic-secret-Zq9x\n' >"$dir/password"
 export PATH="$dir/bin:$PATH" FAKE="$dir" BACKUP_DIR="$dir/backups" BACKUP_APPS_DIR="$apps" \
   BACKUP_RESTIC_PASSWORD_FILE="$dir/password" BACKUP_RESTIC_REPOSITORY="$dir/backups/restic" \
   MYSQL_ROOT_PASSWORD="r'oo\\t"
@@ -101,7 +101,7 @@ check "  snapshots MinIO without its scratch space, and the avatars" \
 check "  snapshots every .env under its repo name, read-only" \
   'log_has "$apps/nexus-todos/.env:/backup/env/nexus-todos.env:ro" && log_has "$apps/nexus-infra/.env:/backup/env/nexus-infra.env:ro"'
 check "  uses the local repository and the password file, never the password itself" \
-  'log_has "$dir/backups/restic:/repo" && log_has "RESTIC_PASSWORD_FILE=/run/restic/password" && ! log_has "pw"'
+  'log_has "$dir/backups/restic:/repo" && log_has "RESTIC_PASSWORD_FILE=/run/restic/password" && ! log_has "restic-secret-Zq9x"'
 check "  keeps 7 daily, 4 weekly, 6 monthly" 'log_has "--keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune"'
 check "  empties the staging copy afterwards" '[ "$(last "rm -rf /stage/ntfy /stage/grafana")" -gt "$(at " backup --host nexus")" ]'
 check "  prunes plain dumps older than 7 days and keeps the new one" \
