@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
 
 start: networks
 	docker compose up -d
@@ -59,6 +59,11 @@ keycloak-service-secret:
 	  test -n "$$id" || { echo "no client $(SERVICE): run make keycloak-services" >&2; exit 1; } && \
 	  docker exec keycloak /opt/keycloak/bin/kcadm.sh get clients/$$id/client-secret -r nexus | \
 	    python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])'
+
+# MySQL user of nexus-mcp's mcp-gate (TKT-130): reads approvals, may only mark
+# one as passed. Idempotent; run after the nexus-mcp deploy that adds the columns.
+mysql-mcp-gate:
+	@set -a && . ./.env && set +a && ./scripts/mysql-mcp-gate.sh
 
 # Master realm (admin sign-in) onto the Tailscale admin URL (TKT-118). Idempotent;
 # run after a deploy that changes NEXUS_KEYCLOAK_ADMIN_URL. Reads KEYCLOAK_ADMIN*
