@@ -175,14 +175,53 @@ http:
           "401": 302
           "403": 302
 
-    # HSTS — instructs browsers to always use HTTPS for this domain.
-    # Applied to all authenticated API routes.
-    hsts:
+    # Security response headers (TKT-127), on every router; exactly one of the
+    # three variants per router, first in the chain so that responses produced
+    # by later middlewares (a forwardAuth 401, internal-deny's 404) carry them too. Content-Security-Policy is never set here:
+    # Traefik would overwrite the upstream's own (the Nuxt app's per-request
+    # nonce CSP, nexus-files' sandbox on file bytes), so each upstream owns it.
+    #
+    # security-headers — the default: HSTS (forced, so it is also sent on the
+    # plain-http dev entrypoint and on every subdomain), no MIME sniffing, no
+    # full URLs in Referer to other sites, browser features the platform never
+    # uses switched off, and no framing at all.
+    security-headers:
       headers:
         stsSeconds: 31536000
         stsIncludeSubdomains: true
         stsPreload: true
         forceSTSHeader: true
+        contentTypeNosniff: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()"
+        frameDeny: true
+
+    # security-headers-sameorigin — Grafana only: the admin Service Logs page
+    # frames /grafana on the same origin, so SAMEORIGIN instead of DENY.
+    security-headers-sameorigin:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
+        contentTypeNosniff: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()"
+        frameDeny: true
+        customFrameOptionsValue: "SAMEORIGIN"
+
+    # security-headers-upstream — Keycloak and Home Assistant set their own
+    # framing headers (Keycloak frames itself for silent SSO checks) and use
+    # browser features (WebAuthn; HA's voice assistant needs the microphone),
+    # so only transport and sniffing headers are added.
+    security-headers-upstream:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
+        contentTypeNosniff: true
+        referrerPolicy: "strict-origin-when-cross-origin"
 
     # RabbitMQ management UI loads its assets relatively (js/…, css/…). At
     # /rabbitmq without the trailing slash they resolve to /js/…, fall through to
