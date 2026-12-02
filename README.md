@@ -169,8 +169,8 @@ that something happened, or asking for work that can finish later, use the broke
   ```
 - **Management UI** at `/rabbitmq` on the main domain, behind `oauth2-auth-admin` (ROLE_ADMIN only),
   then the broker's own `admin` login (`RABBITMQ_ADMIN_PASSWORD`).
-- **Backups:** `scripts/backup.sh` exports the definitions (topology, users as password hashes,
-  permissions). Queue contents are transient and not backed up.
+- **Backups:** every backup exports the definitions (topology, users as password hashes,
+  permissions; see Backups). Queue contents are transient and not backed up.
 
 ## Database
 
@@ -184,10 +184,35 @@ that something happened, or asking for work that can finish later, use the broke
 - `make mysql-grants` (`mysql/grants.sh`, idempotent) sets each user's password from `.env`, its
   grants and the `caching_sha2_password` plugin, and drops `root@'%'` unless `MYSQL_ROOT_HOST=%`. Run it after adding a service
   or rotating a DB password.
-- **Backups:** `make backup` (`scripts/backup.sh`, nightly from the deploy user's crontab) dumps all
-  databases to `~/nexus-backups` (`BACKUP_DIR`), owner-only, 7 days kept (`RETAIN_DAYS`). A dump only
-  counts once it has mysqldump's completion trailer; otherwise the script exits 1 and keeps the old ones.
-  A restore brings back the dump's users and grants: run `make mysql-grants` right after it.
+- **Backups:** the nightly dump is part of every backup (see Backups below). A dump only counts once
+  it has mysqldump's completion trailer; otherwise the script exits 1 and keeps the old ones. A restore
+  brings back the dump's users and grants; `make restore` resets root and runs `make mysql-grants` itself.
+
+## Backups
+
+`make backup` (`scripts/backup.sh`, nightly at 03:00 from the deploy user's crontab; RPO 24 h, RTO 4 h)
+puts everything a lost VPS would take with it into one **encrypted restic snapshot**: the MySQL dump
+(every service and Keycloak), the RabbitMQ definitions, the MinIO, nexus-user avatar, ntfy and Grafana
+volumes (ntfy and Grafana copied while paused for a moment, they are SQLite) and every checkout's `.env`.
+Loki logs, Redis sessions, Tailscale state (sign in again) and `acme.json` (re-issued) are left out.
+restic runs as a pinned container, so it reads the volumes without root. One run at a time (a lock in
+`~/nexus-backups`); restic's exit 3 (a file vanished while read) is only a warning. The stores are read
+one after another, so a restore can hold a few orphan objects or missing files from the minutes between.
+
+- Retention: 7 daily, 4 weekly, 6 monthly snapshots; on Sundays `restic check` reads 5 % of the data.
+  The plain dump and definitions also stay in `~/nexus-backups` for `RETAIN_DAYS` (7).
+- Configuration in `.env` (`.env.example`): `BACKUP_RESTIC_PASSWORD_FILE` (mode 600, outside every repo,
+  **with a copy offline**: without it no backup can be read), `BACKUP_RESTIC_REPOSITORY` (default the local
+  `~/nexus-backups/restic`; an `sftp:` or `s3:` URL for an off-site target, with `BACKUP_SSH_DIR` or
+  `BACKUP_RESTIC_ENV_FILE` for its credentials).
+- `make backup-init` once, `make backup-snapshots`, `make backup-check`.
+- `make restore [SNAPSHOT=<id>]` shows what it would do; `YES=--yes` restores into the running stack
+  (`scripts/restore.sh`): stops everything that uses the data, replaces the volumes, drops every
+  non-system schema and imports the dump and the definitions with this stack's passwords, starts
+  Keycloak, MinIO, ntfy and Grafana and then the apps one at a time, and writes the snapshot's `.env`
+  files to a new folder (never over the live ones). After restoring a snapshot older than the deployed
+  images, redeploy the current tags so their migrations run again.
+- `make test-backup` tests both scripts against a fake docker (also in CI).
 - **Local `prisma migrate dev`** needs a shadow database, which a service user can't create. Run it
   with root's URL against the dev stack (needs `MYSQL_ROOT_HOST=%`):
   `DATABASE_URL="mysql://root:<MYSQL_ROOT_PASSWORD>@localhost:3306/nexus_<svc>" npx prisma migrate dev`.

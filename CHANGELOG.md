@@ -6,10 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-02
+
 ### Added
 
 - `scripts/release.sh`: releases a service by image digest on the VPS (check out the tag, pull, migrate in a one-off container, swap, smoke test) and rolls back to the previous release, automatically when the smoke test fails or by hand with `release.sh rollback`
 - `make test-release`: tests the release script against a fake docker, also in CI
+- Encrypted backups with restic: `make backup` now puts the MySQL dump, the RabbitMQ definitions, the MinIO, ntfy and Grafana data and every checkout's `.env` into one snapshot (7 daily, 4 weekly, 6 monthly kept, a weekly integrity check), in a local repository or an off-site one (SFTP, S3) set in `.env`
+- `make restore`: restores a snapshot into the running stack (dry run unless `YES=--yes`), with `make backup-init`, `make backup-snapshots`, `make backup-check` and `make test-backup`
 
 ## [1.7.0] - 2026-10-18
 
@@ -246,7 +250,8 @@ All notable changes to this project are documented here. The format is based on
 - Pass HA upstream env vars to Traefik container
 - Stop sourcing .env in backfill script
 
-[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.3...v1.7.0
 [1.6.3]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.1...v1.6.2

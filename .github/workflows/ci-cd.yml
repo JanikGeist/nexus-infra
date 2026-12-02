@@ -19,9 +19,10 @@ jobs:
     permissions:
       contents: read
 
-  # scripts/release.sh only runs on the VPS; this runs it against a fake docker (TKT-139).
+  # scripts/release.sh, backup.sh and restore.sh only run on the VPS; these run
+  # them against a fake docker (TKT-139, TKT-140).
   release-test:
-    name: Release script
+    name: Release and backup scripts
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,6 +31,7 @@ jobs:
         with:
           persist-credentials: false
       - run: tests/release-test.sh
+      - run: tests/backup-test.sh
 
   secret-scan:
     uses: JanikGeist/nexus-packages/.github/workflows/secret-scan.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0
