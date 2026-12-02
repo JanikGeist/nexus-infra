@@ -1,4 +1,4 @@
-.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret backup mysql-grants mysql-drop-retired mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks
+.PHONY: start stop logs seed-dev rabbitmq-users keycloak-mcp keycloak-services keycloak-service-secret backup mysql-grants mysql-drop-retired mysql-mcp-gate keycloak-admin-access keycloak-api-audience check-default-secrets volume-owners networks test-release
 
 start: networks
 	docker compose up -d
@@ -106,3 +106,7 @@ volume-owners: networks
 	docker compose up -d
 	@./scripts/volume-owners.sh
 	docker compose up -d
+
+# scripts/release.sh (releases a service by image digest, TKT-139) against a fake docker.
+test-release:
+	@./tests/release-test.sh
