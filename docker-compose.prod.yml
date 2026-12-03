@@ -93,6 +93,11 @@ services:
       TS_HOSTNAME: nexus-vps
       TS_USERSPACE: "false"
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
 
 volumes:
   tailscale-state:

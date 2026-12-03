@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- `mysql/my.cnf` (mounted read-only): `innodb_buffer_pool_size` 64M, `performance_schema` off, `max_connections` 60. The MySQL container needs a restart for it (a short outage of every database-backed service)
+- `mem_reservation` and a lowered `oom_score_adj` (-500) on MySQL and Keycloak, so under memory pressure the kernel kills a Node service before the database or login
+
+### Changed
+
+- Container memory limits: MySQL 512 to 384 MiB, RabbitMQ 512 to 256 MiB, MinIO 512 to 256 MiB, Traefik 256 to 128 MiB; Tailscale gets a 128 MiB cap
+- Traefik gets `GOMEMLIMIT=96MiB`, so Go's garbage collector works below the new container limit
+- Loki's results cache 100 to 32 MiB
+
 ## [1.8.0] - 2026-12-02
 
 ### Added
