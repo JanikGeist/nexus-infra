@@ -32,6 +32,8 @@ services:
       NEXUS_NTFY_DOMAIN: ${NEXUS_NTFY_DOMAIN:-}
       NEXUS_MCP_DOMAIN: ${NEXUS_MCP_DOMAIN:-}
       NEXUS_CERT_RESOLVER: ${NEXUS_CERT_RESOLVER:-}
+      # Go's GC doesn't see the container limit (128 MiB): a soft memory target below it.
+      GOMEMLIMIT: 96MiB
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
@@ -44,7 +46,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256m
+          memory: 128m
           cpus: "0.5"
 
   minio:
@@ -76,7 +78,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512m
+          memory: 256m
           cpus: "0.5"
 
   mysql:
@@ -113,6 +115,8 @@ services:
       - mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
       - ./mysql/grants.sh:/opt/nexus/grants.sh:ro
+      # Buffer pool, performance_schema and max_connections sized to this platform.
+      - ./mysql/my.cnf:/etc/mysql/conf.d/nexus.cnf:ro
     # Published on the host's loopback only; containers reach it on their app's
     # backend network (Keycloak on keycloak-db), never on the edge.
     # For local DB access use: docker exec -it mysql mysql -u root -p
@@ -139,8 +143,12 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512m
+          memory: 384m
           cpus: "1.0"
+    # Under pressure the kernel kills a Node service before the database or
+    # login: a lower oom_score_adj, and memory the host keeps for it (TKT-147).
+    mem_reservation: 256m
+    oom_score_adj: -500
     ports:
       - "127.0.0.1:3306:3306"
   keycloak:
@@ -187,6 +195,9 @@ services:
       KC_DB_URL_DATABASE: ${KEYCLOAK_DB}
       KC_DB_USERNAME: ${KEYCLOAK_USER}
       KC_DB_PASSWORD: ${KEYCLOAK_PW}
+      # Connection pool capped (default max is 100) against MySQL's max_connections 60 (TKT-147).
+      KC_DB_POOL_INITIAL_SIZE: "3"
+      KC_DB_POOL_MAX_SIZE: "15"
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro
       # Custom "nexus" login theme (matches nexus-frontend). start-dev disables
@@ -210,6 +221,9 @@ services:
         limits:
           memory: 1g
           cpus: "1.0"
+    # See mysql: the kernel kills a Node service before login (TKT-147).
+    mem_reservation: 640m
+    oom_score_adj: -500
 
   oauth2-proxy:
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
@@ -649,7 +663,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512m
+          memory: 256m
           cpus: "0.5"
 
 # The networks shared with the app repos are external, created by
