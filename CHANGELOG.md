@@ -6,11 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-03
+
 ### Added
 
 - Traefik `compress` middleware (gzip, Brotli, zstd) on the frontend router and the JSON API routers; server-sent event streams and nexus-files' file bytes stay uncompressed
 - `mysql/my.cnf` (mounted read-only): `innodb_buffer_pool_size` 64M, `performance_schema` off, `max_connections` 60. The MySQL container needs a restart for it (a short outage of every database-backed service)
 - `mem_reservation` and a lowered `oom_score_adj` (-500) on MySQL and Keycloak, so under memory pressure the kernel kills a Node service before the database or login
+- nexus-notifications may call nexus-realtime (`make keycloak-services`), to publish the notification bell's live updates
 
 ### Changed
 
@@ -263,7 +266,8 @@ All notable changes to this project are documented here. The format is based on
 - Pass HA upstream env vars to Traefik container
 - Stop sourcing .env in backfill script
 
-[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.3...v1.7.0
 [1.6.3]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.2...v1.6.3
