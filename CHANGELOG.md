@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-03
+
 ### Added
 
 - Traefik `compress` middleware (gzip, Brotli, zstd) on the frontend router and the JSON API routers; server-sent event streams and nexus-files' file bytes stay uncompressed
@@ -264,7 +266,8 @@ All notable changes to this project are documented here. The format is based on
 - Pass HA upstream env vars to Traefik container
 - Stop sourcing .env in backfill script
 
-[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.3...v1.7.0
 [1.6.3]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.2...v1.6.3
