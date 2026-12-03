@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Traefik `compress` middleware (gzip, Brotli, zstd) on the frontend router and the JSON API routers; server-sent event streams and nexus-files' file bytes stay uncompressed
 - `mysql/my.cnf` (mounted read-only): `innodb_buffer_pool_size` 64M, `performance_schema` off, `max_connections` 60. The MySQL container needs a restart for it (a short outage of every database-backed service)
 - `mem_reservation` and a lowered `oom_score_adj` (-500) on MySQL and Keycloak, so under memory pressure the kernel kills a Node service before the database or login
 
