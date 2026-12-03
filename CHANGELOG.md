@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- nexus-notifications may call nexus-realtime (`make keycloak-services`), to publish the notification bell's live updates
+
 ## [1.8.0] - 2026-12-02
 
 ### Added

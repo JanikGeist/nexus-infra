@@ -42,6 +42,7 @@ CALLS=(
   "nexus-meals nexus-files"
   "nexus-mcp nexus-realtime"
   "nexus-notifications nexus-files"
+  "nexus-notifications nexus-realtime"
   "nexus-notifications nexus-user"
   "nexus-realtime nexus-sharing"
   "nexus-realtime nexus-user"
