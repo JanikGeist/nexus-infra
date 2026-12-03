@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format is based on
 
 - Container memory limits: MySQL 512 to 384 MiB, RabbitMQ 512 to 256 MiB, MinIO 512 to 256 MiB, Traefik 256 to 128 MiB; Tailscale gets a 128 MiB cap
 - Traefik gets `GOMEMLIMIT=96MiB`, so Go's garbage collector works below the new container limit
+- Keycloak's database pool is capped (`KC_DB_POOL_MAX_SIZE` 15, initial 3; the default maximum is 100) so it fits MySQL's `max_connections` 60
 - Loki's results cache 100 to 32 MiB
 
 ## [1.8.0] - 2026-12-02
