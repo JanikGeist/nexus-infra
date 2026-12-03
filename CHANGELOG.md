@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Traefik `compress` middleware (gzip, Brotli, zstd) on the frontend router and the JSON API routers; server-sent event streams and nexus-files' file bytes stay uncompressed
+
 ## [1.8.0] - 2026-12-02
 
 ### Added

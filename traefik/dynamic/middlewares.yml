@@ -261,6 +261,18 @@ http:
         contentTypeNosniff: true
         referrerPolicy: "strict-origin-when-cross-origin"
 
+    # Compression for the frontend's HTML and the JSON APIs (gzip, Brotli or
+    # zstd, whichever the browser prefers; bodies under 1 KiB stay as they
+    # are). Server-sent events are never compressed: the encoder buffers, so a
+    # stream would open and its frames arrive late or never. A response that is
+    # already encoded (the frontend's precompressed /_nuxt assets) passes
+    # through. Not on nexus-files' routers: they stream stored file bytes
+    # (Range requests for video, already-compressed images).
+    compress:
+      compress:
+        excludedContentTypes:
+          - text/event-stream
+
     # RabbitMQ management UI loads its assets relatively (js/…, css/…). At
     # /rabbitmq without the trailing slash they resolve to /js/…, fall through to
     # the frontend catch-all and the UI renders empty — so add the slash first.
