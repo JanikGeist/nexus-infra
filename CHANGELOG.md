@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the production compose file reads the Tailscale node name from `NEXUS_TS_HOSTNAME` (required in `.env`) instead of a fixed name. Set it to the current node name before the next deploy; a different value registers a new Tailscale node
+
 ## [1.9.0] - 2026-12-03
 
 ### Added

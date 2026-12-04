@@ -14,7 +14,7 @@
 #
 # Environment (from nexus-infra/.env):
 #   KEYCLOAK_ADMIN, KEYCLOAK_ADMIN_PASSWORD  master admin
-#   NEXUS_KEYCLOAK_ADMIN_URL    e.g. https://nexus-vps.<tailnet>.ts.net:8443;
+#   NEXUS_KEYCLOAK_ADMIN_URL    e.g. https://<node>.<tailnet>.ts.net:8443;
 #                               unset (dev) clears the frontendUrl again
 set -euo pipefail
 
