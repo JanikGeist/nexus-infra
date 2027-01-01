@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   lint:
-    uses: JanikGeist/nexus-packages/.github/workflows/infra-lint.yml@7e0ffab7ae451858f2126abfd8dc3b7943665a13 # main (TKT-214: job timeouts)
+    uses: JanikGeist/nexus-packages/.github/workflows/infra-lint.yml@298569437aa1834eff5ab3cfb557931d713ca940 # v1.0.1
     permissions:
       contents: read
 
@@ -35,14 +35,14 @@ jobs:
       - run: tests/backup-test.sh
 
   secret-scan:
-    uses: JanikGeist/nexus-packages/.github/workflows/secret-scan.yml@7e0ffab7ae451858f2126abfd8dc3b7943665a13 # main (TKT-214: job timeouts)
+    uses: JanikGeist/nexus-packages/.github/workflows/secret-scan.yml@298569437aa1834eff5ab3cfb557931d713ca940 # v1.0.1
     permissions:
       contents: read
 
   deploy:
     needs: [lint, release-test]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    uses: JanikGeist/nexus-packages/.github/workflows/deploy.yml@9c4574670e15ba701aef9dc6bb31689bf09fbe21 # v0.11.0
+    uses: JanikGeist/nexus-packages/.github/workflows/deploy.yml@298569437aa1834eff5ab3cfb557931d713ca940 # v1.0.1
     permissions:
       packages: read
     with:
