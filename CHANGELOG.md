@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.10.0] - 2027-01-01
+
 ### Changed
 
 - **Breaking:** the production compose file reads the Tailscale node name from `NEXUS_TS_HOSTNAME` (required in `.env`) instead of a fixed name. Set it to the current node name before the next deploy; a different value registers a new Tailscale node
@@ -271,7 +273,8 @@ All notable changes to this project are documented here. The format is based on
 - Pass HA upstream env vars to Traefik container
 - Stop sourcing .env in backfill script
 
-[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.6.3...v1.7.0
