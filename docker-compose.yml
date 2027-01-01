@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:3.6.4@sha256:c5bd185c41ba3dbb42cf8a1b9fbdc368bdc96f90c8e598134879935f64e7a7f1
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     container_name: traefik
     restart: unless-stopped
     # Non-root and without the Docker socket (TKT-126): routes come from the
@@ -84,7 +84,7 @@ services:
   mysql:
     # 8.4 LTS (TKT-136), which no longer loads mysql_native_password: on an existing
     # 8.0 volume, a user still on it can't log in until `make mysql-grants` has run.
-    image: mysql:8.4.11@sha256:24989179f58856db763f418010c1169fecc944e3ec1ea7e921572d83eb070f70
+    image: mysql:8.4.13.1@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
     container_name: mysql
     restart: unless-stopped
     user: "999:999"
@@ -154,7 +154,7 @@ services:
   keycloak:
     # Pinned to an exact release: the AI connector relies on experimental
     # features (cimd, resource-indicators) that must be re-tested on every bump.
-    image: quay.io/keycloak/keycloak:26.8.0@sha256:b0f60d489d51c5d113390bdf5461d4c06e6051be026c05549f2e1e10ec352bcc
+    image: quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     container_name: keycloak
     restart: unless-stopped
     cap_drop: [ALL]
@@ -226,7 +226,7 @@ services:
     oom_score_adj: -500
 
   oauth2-proxy:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     container_name: oauth2-proxy
     restart: unless-stopped
     # Distroless image (no shell, no HTTP client), so no healthcheck; Traefik's
@@ -312,7 +312,7 @@ services:
   # flow, no cookies: a request without such a token gets 401. Traefik sends
   # it only the *-bearer routers (middleware oauth2-auth-bearer).
   oauth2-proxy-bearer:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     container_name: oauth2-proxy-bearer
     restart: unless-stopped
     # Distroless image (no shell, no HTTP client), so no healthcheck; Traefik's
@@ -360,7 +360,7 @@ services:
   # file on, so a restart doesn't log every user out. Not published; password
   # from .env. Sessions expire on their own (COOKIE_EXPIRE), so no eviction.
   redis:
-    image: redis:8.8.3-alpine@sha256:0b2b77d3ea5078274795e3177cdbdada8b96316684a38911d528534ed679b5ec
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: redis
     restart: unless-stopped
     user: "999:1000"
@@ -394,7 +394,7 @@ services:
           cpus: "0.25"
 
   loki:
-    image: grafana/loki:3.4.2@sha256:58a6c186ce78ba04d58bfe2a927eff296ba733a430df09645d56cdc158f3ba08
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
     restart: unless-stopped
     cap_drop: [ALL]
@@ -424,7 +424,7 @@ services:
   # Grafana Alloy — scrapes every container's stdout through docker-api-proxy
   # and ships to Loki. Promtail's supported successor.
   alloy:
-    image: grafana/alloy:v1.7.5@sha256:b92703c13c32c20d629ffd89f40287ed385c12a335a7c9f31c720a5f912f9d6f
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: alloy
     restart: unless-stopped
     # The image's own alloy user, which owns its data directory. No Docker
@@ -471,7 +471,7 @@ services:
   # Everything else, including every write, is refused (403/405). Runs as
   # nobody in the socket's group.
   docker-api-proxy:
-    image: wollomatic/socket-proxy:1.13.1@sha256:3935b709275e4ec35d6ed5a5c4a1f0d01ed31eec5e7234efc3357ecd47689002
+    image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
     container_name: docker-api-proxy
     restart: unless-stopped
     user: "65534:${DOCKER_SOCKET_GID:?set DOCKER_SOCKET_GID in .env (stat -c %g /var/run/docker.sock)}"
@@ -509,7 +509,7 @@ services:
   # Traefik oauth2-auth gate; trusts the injected X-Auth-Request-Email header
   # for silent SSO (not an OIDC client itself). See traefik dynamic config.
   grafana:
-    image: grafana/grafana:11.5.2@sha256:8b37a2f028f164ce7b9889e1765b9d6ee23fec80f871d156fbf436d6198d32b7
+    image: grafana/grafana:11.6.16@sha256:d67af92050b8d93b393dc741864752a69c9da1ffa39c1bb9af49ad5d9e47d2c3
     container_name: grafana
     restart: unless-stopped
     cap_drop: [ALL]
@@ -577,7 +577,7 @@ services:
   # by ntfy's OWN token auth, NOT the oauth2-proxy gate — the phone app can't
   # carry the SSO cookie (see traefik/dynamic/routers.yml, ntfy router).
   ntfy:
-    image: binwiederhier/ntfy:v2.11.0@sha256:4a7d0f0adc6d5d9fc36e64ab55ef676e76e124a2bdd50ce115b6d9c1c7430294
+    image: binwiederhier/ntfy:v2.40.0@sha256:d8d5029228fea8cbb61feb0b1e1cc83d4efbf883912adf2c89faeb76cc8ea757
     container_name: ntfy
     restart: unless-stopped
     user: "65534:65534"
@@ -614,7 +614,7 @@ services:
   # rabbitmq:5672 on its backend network, admins use the UI at /rabbitmq
   # behind SSO (Traefik over broker-admin).
   rabbitmq:
-    image: rabbitmq:4.1-management-alpine@sha256:a40e9a1ed1d87d4297e1ce67276af4a25e6e6acaad8206ff01884402e5d4b850
+    image: rabbitmq:4.4-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794
     container_name: rabbitmq
     hostname: rabbitmq
     restart: unless-stopped
