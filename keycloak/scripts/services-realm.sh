@@ -20,6 +20,9 @@
 #     credentials token instead: that is the service's authority, not the user's
 #   - service tokens carry no roles (fullScopeAllowed=false, no roles scope):
 #     receivers authorize by azp (ALLOWED_CALLERS), never by role
+#   - nexus-user-admin (nexus-user's client for Keycloak's Admin API) gets the
+#     built-in scope kc-admin-api: since Keycloak 26.8.2 the Admin API refuses
+#     tokens without it. Keycloak only adds it to its own admin clients
 #
 # Run it after `make keycloak-mcp` (which creates nexus-api-audience). Without
 # that scope (a dev realm without the AI connector) the AI connector's tokens are
@@ -184,5 +187,18 @@ for owner in "${owners[@]}"; do
     while read -r mid; do kc delete "$owner/protocol-mappers/models/$mid" -r "$REALM" </dev/null; done
 done
 log "browser and AI connector tokens can be exchanged by ${EXCHANGERS[*]}"
+
+# --- nexus-user's access to the Admin API ---------------------------------------------
+admin_id=$(client_uuid nexus-user-admin)
+admin_scope=$(scope_uuid kc-admin-api)
+if [ -z "$admin_id" ]; then
+  echo "client nexus-user-admin not found in realm $REALM" >&2
+  exit 1
+elif [ -n "$admin_scope" ]; then
+  kc update "clients/$admin_id/default-client-scopes/$admin_scope" -r "$REALM" >/dev/null
+  log "nexus-user-admin may call the Admin API (scope kc-admin-api)"
+else
+  log "no client scope kc-admin-api: Keycloak before 26.8.2, nothing to do"
+fi
 
 log "done"

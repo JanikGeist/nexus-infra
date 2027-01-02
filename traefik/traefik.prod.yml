@@ -5,10 +5,12 @@ entryPoints:
   # Healthcheck only (traefik healthcheck --ping); not published.
   ping:
     address: ":8082"
-  # Encoded slashes (%2F) in paths are rejected (Traefik's default, TKT-127):
-  # nothing in prod needs them, and a router rule must never see a path that
-  # differs from what the service routes on. Dev allows them for the Nuxt dev
-  # server's virtual modules (traefik.yml).
+  # Encoded slashes (%2F) and other encoded special characters in paths are
+  # rejected (TKT-127): nothing in prod needs them, and a router rule must never
+  # see a path that differs from what the service routes on. Traefik allows them
+  # unless told otherwise (since 3.6.7). Dev allows the slash for the Nuxt dev
+  # server's virtual modules (traefik.yml). Headers like X_Auth_Request_User are
+  # dropped: some backends read them as X-Auth-Request-User.
   web:
     address: ":80"
     http:
@@ -17,8 +19,20 @@ entryPoints:
           to: websecure
           scheme: https
           permanent: true
+      encodedCharacters: &encoded-characters
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
+      aliasHeadersStrategy: delete
   websecure:
     address: ":443"
+    http:
+      encodedCharacters: *encoded-characters
+      aliasHeadersStrategy: delete
 
 # Let's Encrypt ACME — HTTP-01 challenge runs on the web entrypoint before
 # the redirect middleware, so port 80 must be publicly reachable.
