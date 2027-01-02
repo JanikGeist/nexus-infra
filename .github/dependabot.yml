@@ -8,8 +8,12 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
-      images:
-        patterns: ["*"]
+      # Small groups, so each can be tested and released on its own. An image
+      # in no group gets its own PR (ntfy, Tailscale, MinIO, RabbitMQ, MySQL).
+      logging:
+        patterns: ["grafana/*", "wollomatic/socket-proxy"]
+      login-and-routing:
+        patterns: ["traefik", "*oauth2-proxy*", "redis", "*keycloak*"]
 
   - package-ecosystem: github-actions
     directory: /
