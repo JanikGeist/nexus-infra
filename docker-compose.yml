@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:3.6.4@sha256:c5bd185c41ba3dbb42cf8a1b9fbdc368bdc96f90c8e598134879935f64e7a7f1
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     container_name: traefik
     restart: unless-stopped
     # Non-root and without the Docker socket (TKT-126): routes come from the
@@ -154,7 +154,7 @@ services:
   keycloak:
     # Pinned to an exact release: the AI connector relies on experimental
     # features (cimd, resource-indicators) that must be re-tested on every bump.
-    image: quay.io/keycloak/keycloak:26.8.0@sha256:b0f60d489d51c5d113390bdf5461d4c06e6051be026c05549f2e1e10ec352bcc
+    image: quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     container_name: keycloak
     restart: unless-stopped
     cap_drop: [ALL]
@@ -226,7 +226,7 @@ services:
     oom_score_adj: -500
 
   oauth2-proxy:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     container_name: oauth2-proxy
     restart: unless-stopped
     # Distroless image (no shell, no HTTP client), so no healthcheck; Traefik's
@@ -312,7 +312,7 @@ services:
   # flow, no cookies: a request without such a token gets 401. Traefik sends
   # it only the *-bearer routers (middleware oauth2-auth-bearer).
   oauth2-proxy-bearer:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     container_name: oauth2-proxy-bearer
     restart: unless-stopped
     # Distroless image (no shell, no HTTP client), so no healthcheck; Traefik's
@@ -360,7 +360,7 @@ services:
   # file on, so a restart doesn't log every user out. Not published; password
   # from .env. Sessions expire on their own (COOKIE_EXPIRE), so no eviction.
   redis:
-    image: redis:8.8.3-alpine@sha256:0b2b77d3ea5078274795e3177cdbdada8b96316684a38911d528534ed679b5ec
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: redis
     restart: unless-stopped
     user: "999:1000"
