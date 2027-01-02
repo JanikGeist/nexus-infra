@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- ntfy 2.11.0 to 2.41.0. It migrates its databases on the first start and 2.11 refuses to start on them afterwards, so going back needs the ntfy volume from a backup
+
 ## [1.11.0] - 2027-01-02
 
 ### Changed

@@ -581,7 +581,7 @@ services:
   # by ntfy's OWN token auth, NOT the oauth2-proxy gate — the phone app can't
   # carry the SSO cookie (see traefik/dynamic/routers.yml, ntfy router).
   ntfy:
-    image: binwiederhier/ntfy:v2.11.0@sha256:4a7d0f0adc6d5d9fc36e64ab55ef676e76e124a2bdd50ce115b6d9c1c7430294
+    image: binwiederhier/ntfy:v2.41.0@sha256:08ef0c00ff7d0d6b2bbd706944fdd3e0da30f317905426ffbc76c3d73d33cb90
     container_name: ntfy
     restart: unless-stopped
     user: "65534:65534"
