@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.12.0] - 2027-01-02
+
 ### Changed
 
 - Login and routing images: Traefik 3.6.4 to 3.8.3, Keycloak 26.8.0 to 26.8.4, oauth2-proxy 7.15.3 to 7.15.6, Redis 8.8.3 to 8.12.2. Keycloak migrates its database on the first start; 26.8.0 still runs on it
@@ -302,7 +304,8 @@ All notable changes to this project are documented here. The format is based on
 - Pass HA upstream env vars to Traefik container
 - Stop sourcing .env in backfill script
 
-[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.2...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.2...v1.12.0
 [1.11.2]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.10.0...v1.11.0
