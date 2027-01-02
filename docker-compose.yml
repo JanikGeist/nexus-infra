@@ -394,7 +394,7 @@ services:
           cpus: "0.25"
 
   loki:
-    image: grafana/loki:3.4.2@sha256:58a6c186ce78ba04d58bfe2a927eff296ba733a430df09645d56cdc158f3ba08
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
     restart: unless-stopped
     cap_drop: [ALL]
@@ -407,7 +407,8 @@ services:
     networks:
       - logs
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3100/ready"]
+      # Loki checks its own /ready; the image has no shell or wget since 3.6.
+      test: ["CMD", "/usr/bin/loki", "-config.file=/etc/loki/loki-config.yml", "-health"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -424,7 +425,7 @@ services:
   # Grafana Alloy — scrapes every container's stdout through docker-api-proxy
   # and ships to Loki. Promtail's supported successor.
   alloy:
-    image: grafana/alloy:v1.7.5@sha256:b92703c13c32c20d629ffd89f40287ed385c12a335a7c9f31c720a5f912f9d6f
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: alloy
     restart: unless-stopped
     # The image's own alloy user, which owns its data directory. No Docker
@@ -471,7 +472,7 @@ services:
   # Everything else, including every write, is refused (403/405). Runs as
   # nobody in the socket's group.
   docker-api-proxy:
-    image: wollomatic/socket-proxy:1.13.1@sha256:3935b709275e4ec35d6ed5a5c4a1f0d01ed31eec5e7234efc3357ecd47689002
+    image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
     container_name: docker-api-proxy
     restart: unless-stopped
     user: "65534:${DOCKER_SOCKET_GID:?set DOCKER_SOCKET_GID in .env (stat -c %g /var/run/docker.sock)}"
@@ -509,7 +510,7 @@ services:
   # Traefik oauth2-auth gate; trusts the injected X-Auth-Request-Email header
   # for silent SSO (not an OIDC client itself). See traefik dynamic config.
   grafana:
-    image: grafana/grafana:11.5.2@sha256:8b37a2f028f164ce7b9889e1765b9d6ee23fec80f871d156fbf436d6198d32b7
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     container_name: grafana
     restart: unless-stopped
     cap_drop: [ALL]
@@ -551,6 +552,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # No plugin downloads at startup: they are unpinned and would replace the
+      # Loki plugin that ships in the image.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
@@ -568,7 +572,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256m
+          memory: 384m
           cpus: "0.5"
 
   # ntfy — self-hosted phone push. nexus-notifications publishes to per-user

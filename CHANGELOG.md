@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Logging images: Loki 3.4.2 to 3.7.11, Alloy 1.7.5 to 1.23.0, Grafana 11.5.2 to 13.4.1, socket-proxy 1.13.1 to 1.14.0. Grafana migrates its database on the first start, so going back to 11.5 needs the Grafana volume from a backup
+- Loki's health check uses Loki's own `-health` command, because the image no longer has a shell or wget
+- Grafana's memory limit 256 to 384 MiB, which version 13 needs
+- Grafana no longer downloads plugins at startup; it uses the ones in its image
+- Dependabot proposes image updates in small groups instead of one PR for all
+
 ## [1.10.0] - 2027-01-01
 
 ### Changed
