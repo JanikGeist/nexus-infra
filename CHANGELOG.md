@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.11.2] - 2027-01-02
+
 ### Changed
 
 - Tailscale 1.102.5 to 1.106.6 (production only)
@@ -293,7 +295,8 @@ All notable changes to this project are documented here. The format is based on
 - Pass HA upstream env vars to Traefik container
 - Stop sourcing .env in backfill script
 
-[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.2...HEAD
+[1.11.2]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/JanikGeist/nexus-infra/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/JanikGeist/nexus-infra/compare/v1.9.0...v1.10.0
