@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Login and routing images: Traefik 3.6.4 to 3.8.3, Keycloak 26.8.0 to 26.8.4, oauth2-proxy 7.15.3 to 7.15.6, Redis 8.8.3 to 8.12.2. Keycloak migrates its database on the first start; 26.8.0 still runs on it
+- Encoded special characters in paths are refused by explicit settings, because Traefik allows them by default since 3.6.7
+- Traefik drops request headers whose names only differ from another header by characters like `_` or `.` (e.g. `X_Auth_Request_User`)
+- `make keycloak-services` gives `nexus-user-admin` the scope `kc-admin-api`, which Keycloak's Admin API requires since 26.8.2. Run it right after this release: until then users can't be managed in the admin pages
+
 ## [1.11.2] - 2027-01-02
 
 ### Changed

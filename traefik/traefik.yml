@@ -8,16 +8,27 @@ entryPoints:
   # Healthcheck only (traefik healthcheck --ping); not published.
   ping:
     address: ":8082"
+  # Encoded special characters in paths are refused, as in prod; only the slash
+  # is allowed here, for the Nuxt dev server's virtual modules. Traefik allows
+  # them all unless told otherwise (since 3.6.7). Headers like X_Auth_Request_User
+  # are dropped: some backends read them as X-Auth-Request-User.
   web:
     address: ":80"
     http:
-      encodedCharacters:
+      encodedCharacters: &encoded-characters
         allowEncodedSlash: true
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
+      aliasHeadersStrategy: delete
   websecure:
     address: ":443"
     http:
-      encodedCharacters:
-        allowEncodedSlash: true
+      encodedCharacters: *encoded-characters
+      aliasHeadersStrategy: delete
 
 ping:
   entryPoint: ping
