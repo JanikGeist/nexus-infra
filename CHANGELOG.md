@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Tailscale 1.102.5 to 1.106.6 (production only)
+
 ## [1.11.1] - 2027-01-02
 
 ### Changed
